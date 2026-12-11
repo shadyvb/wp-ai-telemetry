@@ -49,9 +49,19 @@ final class EndpointRedirect {
 		if ( $preempt !== false || $this->in_flight || ! is_string( $url ) || ! str_starts_with( $url, $this->from . '/' ) ) {
 			return $preempt;
 		}
+		$args = (array) $args;
+		// The request carries the original Host header (PSR-7 sets it from the URI); drop it so the
+		// gateway's own host is sent, or virtual-host routing in front of the gateway rejects the call.
+		if ( isset( $args['headers'] ) && is_array( $args['headers'] ) ) {
+			foreach ( array_keys( $args['headers'] ) as $name ) {
+				if ( strtolower( (string) $name ) === 'host' ) {
+					unset( $args['headers'][ $name ] );
+				}
+			}
+		}
 		$this->in_flight = true;
 		try {
-			return wp_remote_request( $this->to . substr( $url, strlen( $this->from ) ), (array) $args );
+			return wp_remote_request( $this->to . substr( $url, strlen( $this->from ) ), $args );
 		} finally {
 			$this->in_flight = false;
 		}
