@@ -47,6 +47,11 @@ if ( false !== getenv( 'WP_TESTS_DIR' ) ) {
 
 require_once $wp_tests_dir . '/includes/functions.php';
 
+// Optional request/response diagnostics on STDERR (no message text): WP_AI_TELEMETRY_TESTS_DEBUG=1.
+if ( \WP_AI_Telemetry\Tests\TestEnv::envString( 'WP_AI_TELEMETRY_TESTS_DEBUG' ) === '1' ) {
+	\WP_AI_Telemetry\Tests\Support\GenerationDebugLog::register();
+}
+
 // Route the OpenAI provider to an OpenAI-compatible endpoint (e.g. LiteLLM in front of GLM) when configured.
 if ( \WP_AI_Telemetry\Tests\TestEnv::openAiBaseUrl() !== '' ) {
 	tests_add_filter(
