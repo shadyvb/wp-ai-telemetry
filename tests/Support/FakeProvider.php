@@ -31,10 +31,10 @@ final class FakeProvider implements ProviderInterface {
 		return FakeTextModel::text( '' )->providerMetadata();
 	}
 
-	public static function model( string $modelId, ?ModelConfig $modelConfig = null ): ModelInterface {
+	public static function model( string $model_id, ?ModelConfig $model_config = null ): ModelInterface {
 		$model = FakeTextModel::text( 'Hello from the fake model.' );
-		if ( $modelConfig !== null ) {
-			$model->setConfig( $modelConfig );
+		if ( $model_config !== null ) {
+			$model->setConfig( $model_config );
 		}
 		return $model;
 	}
@@ -53,11 +53,14 @@ final class FakeProvider implements ProviderInterface {
 				return [ FakeTextModel::text( '' )->metadata() ];
 			}
 
-			public function hasModelMetadata( string $modelId ): bool {
-				return $modelId === FakeTextModel::MODEL_ID;
+			public function hasModelMetadata( string $model_id ): bool {
+				return $model_id === FakeTextModel::MODEL_ID;
 			}
 
-			public function getModelMetadata( string $modelId ): ModelMetadata {
+			public function getModelMetadata( string $model_id ): ModelMetadata {
+				if ( ! $this->hasModelMetadata( $model_id ) ) {
+					throw new \InvalidArgumentException( 'Unknown fake model: ' . $model_id );
+				}
 				return FakeTextModel::text( '' )->metadata();
 			}
 		};

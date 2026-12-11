@@ -97,9 +97,9 @@ final class FakeTextModel implements ModelInterface, TextGenerationModelInterfac
 		}
 
 		if ( isset( $turn['tool_call'] ) ) {
-			$call    = $turn['tool_call'];
-			$part    = new MessagePart( new FunctionCall( $call['id'], $call['name'], $call['args'] ) );
-			$finish  = FinishReasonEnum::toolCalls();
+			$call   = $turn['tool_call'];
+			$part   = new MessagePart( new FunctionCall( $call['id'], $call['name'], $call['args'] ) );
+			$finish = FinishReasonEnum::toolCalls();
 		} else {
 			$part   = new MessagePart( (string) $turn['text'] );
 			$finish = FinishReasonEnum::stop();
