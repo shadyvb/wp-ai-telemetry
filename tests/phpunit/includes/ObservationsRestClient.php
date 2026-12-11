@@ -139,7 +139,7 @@ final class ObservationsRestClient {
 		// Langfuse's public API sometimes times out (HTTP 524) or rate-limits; retry those a few times.
 		$attempts = 3;
 		for ( $attempt = 1; ; $attempt++ ) {
-			$response = wp_remote_get(
+			$response  = wp_remote_get(
 				$url,
 				[
 					'timeout' => 60,
