@@ -50,11 +50,11 @@ final class GenerationDebugLog {
 			$desc = (string) $part->getType() . '/' . (string) $part->getChannel();
 			$call = $part->getFunctionCall();
 			if ( $call !== null ) {
-				$desc .= '(id=' . var_export( $call->getId(), true ) . ',name=' . var_export( $call->getName(), true ) . ')';
+				$desc .= '(id=' . self::show( $call->getId() ) . ',name=' . self::show( $call->getName() ) . ')';
 			}
 			$response = $part->getFunctionResponse();
 			if ( $response !== null ) {
-				$desc .= '(id=' . var_export( $response->getId(), true ) . ',name=' . var_export( $response->getName(), true ) . ')';
+				$desc .= '(id=' . self::show( $response->getId() ) . ',name=' . self::show( $response->getName() ) . ')';
 			}
 			$out[] = $desc;
 		}
@@ -91,6 +91,10 @@ final class GenerationDebugLog {
 			}
 		}
 		return 'no-instance';
+	}
+
+	private static function show( ?string $value ): string {
+		return $value === null ? 'null' : "'" . $value . "'";
 	}
 
 	private static function write( string $line ): void {

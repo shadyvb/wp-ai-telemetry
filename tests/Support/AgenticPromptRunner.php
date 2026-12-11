@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace WP_AI_Telemetry\Tests\Support;
 
 use WordPress\AI_Client\Builders\Helpers\Ability_Function_Resolver;
+use WordPress\AiClient\Messages\DTO\MessagePart;
+use WordPress\AiClient\Messages\DTO\UserMessage;
 
 /**
  * Runs WP AI Client prompts for functional tests (no wp-ai-demo dependency).
@@ -47,14 +49,18 @@ final class AgenticPromptRunner {
 		if ( ! function_exists( 'wp_ai_client_prompt' ) ) {
 			return new \WP_Error( 'no_ai_client', 'wp_ai_client_prompt is not available.' );
 		}
-		$builder  = wp_ai_client_prompt( $prompt )->using_provider( $provider )
-			->using_system_instruction(
-				'You are a test harness assistant. When a tool is required to answer, call it exactly once with the parameters implied by the user. Then answer using the tool result. Be brief.'
-			);
-		$builder  = $builder->using_abilities( ...$ability_ids );
 		$resolver = new Ability_Function_Resolver( ...$ability_ids );
 
+		// Full conversation in order. with_history() prepends, so chaining it after each turn would put the
+		// tool results before the user's prompt; rebuild the prompt from this list on every turn instead.
+		$history = [ new UserMessage( [ new MessagePart( $prompt ) ] ) ];
+
 		for ( $i = 0; $i < $max_iterations; $i++ ) {
+			$builder = wp_ai_client_prompt( $history )->using_provider( $provider )
+				->using_system_instruction(
+					'You are a test harness assistant. When a tool is required to answer, call it exactly once with the parameters implied by the user. Then answer using the tool result. Be brief.'
+				)
+				->using_abilities( ...$ability_ids );
 			try {
 				$result = $builder->generate_text_result();
 			} catch ( \Throwable $e ) {
@@ -84,8 +90,8 @@ final class AgenticPromptRunner {
 					return new \WP_Error( 'no_text', $e->getMessage() );
 				}
 			}
-			$tool_response = $resolver->execute_abilities( $message );
-			$builder       = $builder->with_history( $message )->with_history( $tool_response );
+			$history[] = $message;
+			$history[] = $resolver->execute_abilities( $message );
 		}
 		return new \WP_Error( 'max_iterations', 'Tool loop exceeded max iterations.' );
 	}
