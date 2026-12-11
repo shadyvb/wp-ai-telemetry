@@ -40,6 +40,7 @@
 		</properties>
 		<exclude-pattern>tests/phpunit/bootstrap.php</exclude-pattern>
 		<exclude-pattern>tests/phpunit/bootstrap-telemetry-disabled.php</exclude-pattern>
+		<exclude-pattern>tests/phpunit/bootstrap-integration.php</exclude-pattern>
 		<exclude-pattern>tests/bin/*</exclude-pattern>
 	</rule>
 
@@ -71,6 +72,7 @@
 	<rule ref="WordPressVIPMinimum.Files.IncludingFile.UsingVariable">
 		<exclude-pattern>tests/phpunit/bootstrap.php</exclude-pattern>
 		<exclude-pattern>tests/phpunit/bootstrap-telemetry-disabled.php</exclude-pattern>
+		<exclude-pattern>tests/phpunit/bootstrap-integration.php</exclude-pattern>
 		<exclude-pattern>tests/bin/*</exclude-pattern>
 	</rule>
 
