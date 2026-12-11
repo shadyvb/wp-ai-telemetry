@@ -11,6 +11,17 @@ use WordPress\AI_Client\Builders\Helpers\Ability_Function_Resolver;
  */
 final class AgenticPromptRunner {
 
+	/**
+	 * Applies `OPENAI_MODEL` as the model preference when set (e.g. a GLM model behind LiteLLM).
+	 *
+	 * @param object $builder WP AI Client prompt builder.
+	 * @return object
+	 */
+	private static function withConfiguredModel( $builder ) {
+		$model = \WP_AI_Telemetry\Tests\TestEnv::openAiModel();
+		return $model === '' ? $builder : $builder->using_model_preference( $model );
+	}
+
 	public static function withTestMarker( string $prompt, string $marker ): string {
 		return $prompt . "\n\nTest run id: " . $marker;
 	}
@@ -22,7 +33,7 @@ final class AgenticPromptRunner {
 		if ( ! function_exists( 'wp_ai_client_prompt' ) ) {
 			return new \WP_Error( 'no_ai_client', 'wp_ai_client_prompt is not available.' );
 		}
-		$builder = wp_ai_client_prompt( $prompt )->using_provider( $provider )
+		$builder = self::withConfiguredModel( wp_ai_client_prompt( $prompt )->using_provider( $provider ) )
 			->using_temperature( 0.2 )
 			->using_system_instruction(
 				'You are a test harness assistant. Follow the user instructions exactly. Be brief.'
@@ -48,7 +59,7 @@ final class AgenticPromptRunner {
 		if ( ! function_exists( 'wp_ai_client_prompt' ) ) {
 			return new \WP_Error( 'no_ai_client', 'wp_ai_client_prompt is not available.' );
 		}
-		$builder  = wp_ai_client_prompt( $prompt )->using_provider( $provider )
+		$builder  = self::withConfiguredModel( wp_ai_client_prompt( $prompt )->using_provider( $provider ) )
 			->using_temperature( 0.2 )
 			->using_system_instruction(
 				'You are a test harness assistant. When a tool is required to answer, call it exactly once with the parameters implied by the user. Then answer using the tool result. Be brief.'

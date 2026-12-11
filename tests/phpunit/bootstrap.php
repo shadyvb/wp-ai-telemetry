@@ -124,4 +124,20 @@ tests_add_filter(
 	}
 );
 
+// Route the OpenAI provider through an OpenAI-compatible gateway (e.g. LiteLLM) when OPENAI_BASE_URL is set.
+if ( \WP_AI_Telemetry\Tests\TestEnv::openAiBaseUrl() !== '' ) {
+	tests_add_filter(
+		'ai_provider_for_openai_api_profile',
+		static function ( $profile ) {
+			if ( null !== $profile ) {
+				return $profile;
+			}
+			return new \WP_AI_Telemetry\Tests\Support\OpenAiCompatibleApiProfile(
+				\WP_AI_Telemetry\Tests\TestEnv::openAiBaseUrl(),
+				\WP_AI_Telemetry\Tests\TestEnv::openAiModel()
+			);
+		}
+	);
+}
+
 require $wp_tests_dir . '/includes/bootstrap.php';

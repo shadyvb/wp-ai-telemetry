@@ -61,12 +61,14 @@ Functional tests hit **real** OpenAI and your OTLP-backed observability stack; t
 
 2. **All five variables** — `OPENAI_API_KEY`, `OTLP_ENDPOINT`, `OTLP_AUTH_USERNAME`, `OTLP_AUTH_PASSWORD`, `OTEL_BACKEND_PUBLIC_BASE_URL` must be non-empty or the bootstrap throws before tests run.
 
-3. **Langfuse: two different bases**
+3. **OpenAI-compatible gateway (optional)** — Set `OPENAI_BASE_URL` (ending in `/v1`) and `OPENAI_MODEL` to run the functional tests through a gateway such as LiteLLM instead of api.openai.com. The gateway must answer the Responses API (`/v1/responses`) for that model, since the OpenAI provider only uses Responses for text generation.
+
+4. **Langfuse: two different bases**
    - **`OTLP_ENDPOINT`** — Ingestion base (plugin adds `/v1/traces`). Example: `https://cloud.langfuse.com/api/public/otel` (EU) or `https://us.cloud.langfuse.com/api/public/otel` (US).
    - **`OTEL_BACKEND_PUBLIC_BASE_URL`** — API origin for **listing** traces (no path suffix). Example: `https://cloud.langfuse.com` or `https://us.cloud.langfuse.com`.
    - **Auth** — Use Langfuse **public key** as username and **secret key** as password for both OTLP and REST.
 
-4. **Region mismatch** — EU keys with US host URLs (or the reverse) will fail export or REST lookups.
+5. **Region mismatch** — EU keys with US host URLs (or the reverse) will fail export or REST lookups.
 
 5. **wp-config constants** — If you define `WP_AI_TELEMETRY_*` in a config loaded by the test site, they **override** options merged from `.env` and can break functional tests. Unset or align them with `.env`.
 

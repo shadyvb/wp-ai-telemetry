@@ -92,6 +92,8 @@ jobs:
         run: |
           cat > .env <<EOF
           OPENAI_API_KEY=${{ secrets.OPENAI_API_KEY }}
+          OPENAI_BASE_URL=${{ secrets.OPENAI_BASE_URL }}
+          OPENAI_MODEL=${{ secrets.OPENAI_MODEL }}
           OTLP_ENDPOINT=${{ secrets.OTLP_ENDPOINT }}
           OTLP_AUTH_USERNAME=${{ secrets.OTLP_AUTH_USERNAME }}
           OTLP_AUTH_PASSWORD=${{ secrets.OTLP_AUTH_PASSWORD }}
