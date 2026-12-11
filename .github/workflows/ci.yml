@@ -112,11 +112,13 @@ jobs:
           - name: OpenAI
             provider: openai
             fixtures: openai
+            plugin: WordPress/ai-provider-for-openai#1.3.1
             model: gpt-5.4-nano
             key_secret: AI_TEST_OPENAI_API_KEY
             gateway: false
           - name: Google Gemini
             provider: google
+            plugin: WordPress/ai-provider-for-google#1.3.1
             fixtures: google
             model: gemini-2.5-flash
             key_secret: AI_TEST_GOOGLE_API_KEY
@@ -125,10 +127,12 @@ jobs:
           - name: OpenAI format via LiteLLM (GLM)
             provider: openai
             fixtures: openai-litellm-glm
+            plugin: WordPress/ai-provider-for-openai#1.3.1
             key_secret: AI_TEST_LITELLM_API_KEY
             gateway: true
           - name: Anthropic format via LiteLLM (GLM)
             provider: anthropic
+            plugin: WordPress/ai-provider-for-anthropic#1.0.6
             fixtures: anthropic-litellm-glm
             key_secret: AI_TEST_LITELLM_API_KEY
             gateway: true
@@ -175,6 +179,14 @@ jobs:
           OTLP_AUTH_PASSWORD=${{ secrets.OTLP_AUTH_PASSWORD }}
           OTEL_BACKEND_PUBLIC_BASE_URL=${{ secrets.OTEL_BACKEND_PUBLIC_BASE_URL }}
           EOF
+
+      # Current provider plugins need WordPress 7.0+ (AI Client in core); load only the one under test.
+      - name: Point wp-env at WordPress 7.2 with the ${{ matrix.provider }} provider
+        if: ${{ env.AI_TEST_API_KEY != '' }}
+        run: |
+          jq -n --arg plugin '${{ matrix.plugin }}' \
+            '{core: "https://downloads.wordpress.org/release/wordpress-7.2.zip", plugins: [".", $plugin]}' > .wp-env.override.json
+          cat .wp-env.override.json
 
       - name: Start wp-env
         if: ${{ env.AI_TEST_API_KEY != '' }}
