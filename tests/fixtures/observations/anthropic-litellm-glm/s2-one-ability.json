@@ -6,10 +6,6 @@
             {
                 "role": "user",
                 "content": "You must call the return_constant tool once (no arguments). Then reply using only the tool output, one word."
-            },
-            {
-                "role": "model",
-                "content": "The user wants me to call the return_constant tool once with no arguments, then reply with only the tool output as one word. Let me call the tool."
             }
         ],
         "output": "__STRIPPED__",

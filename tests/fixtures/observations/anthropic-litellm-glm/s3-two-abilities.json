@@ -6,10 +6,6 @@
             {
                 "role": "user",
                 "content": "Use the add_numbers tool with a=3 and b=5 only. Reply with the single integer result, digits only."
-            },
-            {
-                "role": "model",
-                "content": "The user wants me to call add_numbers with a=3 and b=5, then reply with just the result digits."
             }
         ],
         "output": "__STRIPPED__",
