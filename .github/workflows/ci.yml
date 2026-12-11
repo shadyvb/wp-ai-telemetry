@@ -159,6 +159,15 @@ jobs:
         if: ${{ env.AI_TEST_API_KEY != '' }}
         uses: ramsey/composer-install@v3
 
+      - name: Use the core AI Client (drop the bundled one, like the release zip)
+        if: ${{ env.AI_TEST_API_KEY != '' }}
+        run: |
+          composer remove --dev wordpress/wp-ai-client --no-interaction --no-progress
+          if [ -e vendor/wordpress ]; then
+            echo "::error::vendor/wordpress is still present; core's AI Client would be shadowed."
+            exit 1
+          fi
+
       - name: npm ci
         if: ${{ env.AI_TEST_API_KEY != '' }}
         run: npm ci
