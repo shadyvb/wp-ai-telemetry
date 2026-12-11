@@ -15,8 +15,11 @@ final class ObservationsRestClient {
 
 	/**
 	 * How many times functional tests poll traces/observations (e.g. Langfuse public API) before failing.
+	 *
+	 * Polls are 2 seconds apart. Langfuse ingests OTLP asynchronously, and a multi-span tool-call trace can take
+	 * longer than 10 seconds to become searchable, so allow about 40 seconds.
 	 */
-	public const PUBLIC_API_POLL_MAX_ATTEMPTS = 5;
+	public const PUBLIC_API_POLL_MAX_ATTEMPTS = 20;
 
 	/**
 	 * Max paginated `/api/public/traces` requests per {@see findTraceIdByMarker()} call (100 traces per page).
