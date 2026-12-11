@@ -194,6 +194,17 @@ final class TestEnv {
 		];
 	}
 
+	/**
+	 * The same key as a WordPress 7.0+ Connectors option (connectors_ai_{provider}_api_key).
+	 *
+	 * @return array<string, string>
+	 */
+	public static function connectorKeyOptions(): array {
+		return [
+			'connectors_ai_' . self::provider() . '_api_key' => self::apiKey(),
+		];
+	}
+
 	private static function providerSetting( string $key, string $openai_fallback ): string {
 		self::loadDotenv();
 		$value = trim( self::envString( $key ) );

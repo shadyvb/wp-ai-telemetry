@@ -34,7 +34,9 @@ $GLOBALS['wp_tests_options'] = array_merge(
 		],
 		'wp_ai_client_provider_credentials' => \WP_AI_Telemetry\Tests\TestEnv::credentialsOption(),
 		'wp_ai_telemetry_settings'          => \WP_AI_Telemetry\Tests\TestEnv::wpAiTelemetrySettings( true ),
-	]
+	],
+	// WordPress 7.0+ reads provider keys from its Connectors settings instead.
+	\WP_AI_Telemetry\Tests\TestEnv::connectorKeyOptions()
 );
 
 if ( false !== getenv( 'WP_TESTS_DIR' ) ) {

@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace WP_AI_Telemetry\Tests\Support;
 
-use WordPress\AI_Client\Builders\Helpers\Ability_Function_Resolver;
 use WP_AI_Telemetry\Tests\TestEnv;
 use WordPress\AiClient\Messages\DTO\MessagePart;
 use WordPress\AiClient\Messages\DTO\UserMessage;
@@ -63,7 +62,10 @@ final class AgenticPromptRunner {
 		if ( ! function_exists( 'wp_ai_client_prompt' ) ) {
 			return new \WP_Error( 'no_ai_client', 'wp_ai_client_prompt is not available.' );
 		}
-		$resolver = new Ability_Function_Resolver( ...$ability_ids );
+		// WordPress 7.0+ ships the resolver in core; earlier versions use the bundled WP AI Client.
+		$resolver = class_exists( \WP_AI_Client_Ability_Function_Resolver::class )
+			? new \WP_AI_Client_Ability_Function_Resolver( ...$ability_ids )
+			: new \WordPress\AI_Client\Builders\Helpers\Ability_Function_Resolver( ...$ability_ids );
 
 		// Full conversation in order. with_history() prepends, so chaining it after each turn would put the
 		// tool results before the user's prompt; rebuild the prompt from this list on every turn instead.
