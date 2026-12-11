@@ -67,7 +67,16 @@ final class AgenticPromptRunner {
 			if ( empty( $candidates ) ) {
 				return new \WP_Error( 'no_candidates', 'No candidates returned.' );
 			}
+			// Some OpenAI-compatible gateways (e.g. LiteLLM bridging Responses to chat completions)
+			// return an empty message item before the function_call item, and the OpenAI provider
+			// maps each output item to its own candidate. Use the first candidate with tool calls.
 			$message = $candidates[0]->getMessage();
+			foreach ( $candidates as $candidate ) {
+				if ( $resolver->has_ability_calls( $candidate->getMessage() ) ) {
+					$message = $candidate->getMessage();
+					break;
+				}
+			}
 			if ( ! $resolver->has_ability_calls( $message ) ) {
 				try {
 					return $result->toText();
