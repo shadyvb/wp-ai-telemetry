@@ -127,6 +127,23 @@ final class TestEnv {
 	}
 
 	/**
+	 * Optional OpenAI-compatible endpoint (for example a LiteLLM proxy in front of GLM).
+	 * Empty means the real OpenAI API.
+	 */
+	public static function openAiBaseUrl(): string {
+		self::loadDotenv();
+		return trim( self::envString( 'OPENAI_BASE_URL' ) );
+	}
+
+	/**
+	 * Model id to use with OPENAI_BASE_URL.
+	 */
+	public static function openAiModel(): string {
+		self::loadDotenv();
+		return trim( self::envString( 'OPENAI_MODEL' ) );
+	}
+
+	/**
 	 * HTTP Basic Authorization value for OTLP export and for the public traces/observations API in functional tests.
 	 *
 	 * Functional tests require non-empty `OTLP_AUTH_USERNAME` / `OTLP_AUTH_PASSWORD` (see `requireKeysForFunctional()`).

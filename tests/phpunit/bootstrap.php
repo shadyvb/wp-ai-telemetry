@@ -47,6 +47,23 @@ if ( false !== getenv( 'WP_TESTS_DIR' ) ) {
 
 require_once $wp_tests_dir . '/includes/functions.php';
 
+// Route the OpenAI provider to an OpenAI-compatible endpoint (e.g. LiteLLM in front of GLM) when configured.
+if ( \WP_AI_Telemetry\Tests\TestEnv::openAiBaseUrl() !== '' ) {
+	tests_add_filter(
+		'ai_provider_for_openai_api_profile',
+		static function ( $profile ) {
+			static $compatible = null;
+			if ( $compatible === null ) {
+				$compatible = new \WP_AI_Telemetry\Tests\Support\OpenAiCompatibleProfile(
+					\WP_AI_Telemetry\Tests\TestEnv::openAiBaseUrl(),
+					\WP_AI_Telemetry\Tests\TestEnv::openAiModel()
+				);
+			}
+			return $compatible;
+		}
+	);
+}
+
 tests_add_filter(
 	'wp_abilities_api_categories_init',
 	static function (): void {

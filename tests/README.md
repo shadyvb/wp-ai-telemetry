@@ -6,6 +6,7 @@
 - **Standalone clone:** from this plugin directory run `composer install`, `npm ci`, and `npx wp-env start`. The local `.wp-env.json` mounts this plugin and clones **`WordPress/ai-provider-for-openai`** from GitHub (full plugin with `plugin.php`); see `CONTRIBUTING.md`.
 - **Monorepo:** you can keep using the parent `.wp-env.json` that mounts `./wp-ai-client` and `./ai-provider-for-openai` as siblings instead of vendor paths.
 - A `.env` file in the **plugin root** (next to `composer.json`). Copy `.env.example` and set variables for functional tests (`OPENAI_API_KEY`, `OTLP_ENDPOINT`, `OTLP_AUTH_USERNAME`, `OTLP_AUTH_PASSWORD`, `OTEL_BACKEND_PUBLIC_BASE_URL`).
+- Optional: to run the functional tests against an OpenAI-compatible endpoint instead of OpenAI (for example a LiteLLM proxy in front of GLM), also set `OPENAI_BASE_URL` and `OPENAI_MODEL`, and put that endpoint's key in `OPENAI_API_KEY`. The endpoint must serve `GET /models` and `POST /responses`, because the OpenAI provider uses the Responses API. The bootstrap routes the provider there with the `ai_provider_for_openai_api_profile` filter (`tests/Support/OpenAiCompatibleProfile.php`). In CI these come from the repository secrets of the same names.
 - **PHPUnit 9.x** + **Yoast PHPUnit Polyfills** (see `composer.json`).
 
 ## Commands
