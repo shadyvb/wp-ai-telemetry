@@ -17,7 +17,6 @@ final class TestEnv {
 	 * @var array<string, string>
 	 */
 	private static array $required = [
-		'OPENAI_API_KEY',
 		'OTLP_ENDPOINT',
 		'OTLP_AUTH_USERNAME',
 		'OTLP_AUTH_PASSWORD',
@@ -71,6 +70,9 @@ final class TestEnv {
 	public static function requireKeysForFunctional(): void {
 		self::loadDotenv();
 		$missing = [];
+		if ( self::apiKey() === '' ) {
+			$missing[] = self::provider() === 'openai' ? 'AI_TEST_API_KEY (or OPENAI_API_KEY)' : 'AI_TEST_API_KEY';
+		}
 		foreach ( self::$required as $key ) {
 			if ( self::envString( $key ) === '' ) {
 				$missing[] = $key;
@@ -117,30 +119,88 @@ final class TestEnv {
 	}
 
 	/**
+	 * Provider plugins the functional tests can run against: provider id => plugin file.
+	 */
+	public const PROVIDER_PLUGINS = [
+		'openai'    => 'ai-provider-for-openai/plugin.php',
+		'anthropic' => 'ai-provider-for-anthropic/plugin.php',
+		'google'    => 'ai-provider-for-google/plugin.php',
+	];
+
+	/**
+	 * Provider id the functional tests use (AI_TEST_PROVIDER), default "openai".
+	 */
+	public static function provider(): string {
+		self::loadDotenv();
+		$provider = strtolower( trim( self::envString( 'AI_TEST_PROVIDER' ) ) );
+		if ( $provider === '' ) {
+			return 'openai';
+		}
+		if ( ! isset( self::PROVIDER_PLUGINS[ $provider ] ) ) {
+			throw new \RuntimeException( 'Unsupported AI_TEST_PROVIDER "' . $provider . '". Use one of: ' . implode( ', ', array_keys( self::PROVIDER_PLUGINS ) ) . '.' );
+		}
+		return $provider;
+	}
+
+	/**
+	 * Plugin file of the provider under test, for active_plugins.
+	 */
+	public static function providerPlugin(): string {
+		return self::PROVIDER_PLUGINS[ self::provider() ];
+	}
+
+	/**
+	 * API key for the provider under test (AI_TEST_API_KEY; OPENAI_API_KEY still works for openai).
+	 */
+	public static function apiKey(): string {
+		return self::providerSetting( 'AI_TEST_API_KEY', 'OPENAI_API_KEY' );
+	}
+
+	/**
+	 * Optional endpoint to send the provider's requests to instead of its public API, for example
+	 * a LiteLLM proxy (AI_TEST_BASE_URL; OPENAI_BASE_URL still works for openai). Empty = public API.
+	 */
+	public static function baseUrl(): string {
+		return rtrim( self::providerSetting( 'AI_TEST_BASE_URL', 'OPENAI_BASE_URL' ), '/' );
+	}
+
+	/**
+	 * Optional model to request (AI_TEST_MODEL; OPENAI_MODEL still works for openai). Empty = provider default.
+	 */
+	public static function model(): string {
+		return self::providerSetting( 'AI_TEST_MODEL', 'OPENAI_MODEL' );
+	}
+
+	/**
+	 * Fixture set (sub-directory of tests/fixtures/observations) for this provider/model combination.
+	 * Traces legitimately differ between providers (span names, finish reasons, tool-call ids).
+	 */
+	public static function fixtureSet(): string {
+		self::loadDotenv();
+		$set = trim( self::envString( 'AI_TEST_FIXTURES' ) );
+		$set = $set === '' ? self::provider() : $set;
+		if ( preg_match( '/^[a-z0-9][a-z0-9._-]*$/', $set ) !== 1 ) {
+			throw new \RuntimeException( 'AI_TEST_FIXTURES must be a simple directory name.' );
+		}
+		return $set;
+	}
+
+	/**
 	 * @return array<string, string>
 	 */
-	public static function openAiCredentialsOption(): array {
-		self::loadDotenv();
+	public static function credentialsOption(): array {
 		return [
-			'openai' => self::envString( 'OPENAI_API_KEY' ),
+			self::provider() => self::apiKey(),
 		];
 	}
 
-	/**
-	 * Optional OpenAI-compatible endpoint (for example a LiteLLM proxy in front of GLM).
-	 * Empty means the real OpenAI API.
-	 */
-	public static function openAiBaseUrl(): string {
+	private static function providerSetting( string $key, string $openai_fallback ): string {
 		self::loadDotenv();
-		return trim( self::envString( 'OPENAI_BASE_URL' ) );
-	}
-
-	/**
-	 * Model id to use with OPENAI_BASE_URL.
-	 */
-	public static function openAiModel(): string {
-		self::loadDotenv();
-		return trim( self::envString( 'OPENAI_MODEL' ) );
+		$value = trim( self::envString( $key ) );
+		if ( $value === '' && self::provider() === 'openai' ) {
+			$value = trim( self::envString( $openai_fallback ) );
+		}
+		return $value;
 	}
 
 	/**

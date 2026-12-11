@@ -137,8 +137,9 @@ final class ObservationsFixtureNormalizer {
 	}
 
 	private static function normalizeSpanName( string $name ): string {
-		if ( preg_match( '#^chat openai/.+$#', $name ) === 1 ) {
-			return 'chat openai/__MODEL__';
+		// "{operation} {provider}/{model}" → keep the provider, mask the model id.
+		if ( preg_match( '#^(chat [a-z0-9_.-]+)/.+$#', $name, $m ) === 1 ) {
+			return $m[1] . '/__MODEL__';
 		}
 		return $name;
 	}

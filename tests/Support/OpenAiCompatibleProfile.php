@@ -16,7 +16,7 @@ use WordPress\OpenAiAiProvider\Provider\OpenAiApiOperation;
 
 /**
  * Sends the OpenAI provider's requests to an OpenAI-compatible endpoint (for example a LiteLLM proxy
- * in front of GLM) instead of api.openai.com. Test-only: enabled when OPENAI_BASE_URL is set.
+ * in front of GLM) instead of api.openai.com. Test-only: enabled when AI_TEST_BASE_URL is set for the openai provider.
  *
  * The endpoint must serve `GET {base}/models` and `POST {base}/responses` (OpenAI Responses API),
  * because ai-provider-for-openai uses the Responses API for text generation.
@@ -35,10 +35,10 @@ final class OpenAiCompatibleProfile implements OpenAiApiProfileInterface {
 		$host     = (string) wp_parse_url( $base_url, PHP_URL_HOST );
 		$is_local = in_array( $host, [ 'localhost', '127.0.0.1', 'host.docker.internal' ], true );
 		if ( $host === '' || ( $scheme !== 'https' && ! ( $scheme === 'http' && $is_local ) ) ) {
-			throw new \InvalidArgumentException( 'OPENAI_BASE_URL must be an https URL (http only for localhost).' );
+			throw new \InvalidArgumentException( 'AI_TEST_BASE_URL must be an https URL (http only for localhost).' );
 		}
 		if ( $model === '' ) {
-			throw new \InvalidArgumentException( 'OPENAI_MODEL is required when OPENAI_BASE_URL is set.' );
+			throw new \InvalidArgumentException( 'AI_TEST_MODEL is required when the OpenAI provider uses AI_TEST_BASE_URL.' );
 		}
 		$this->base_url = $base_url;
 		$this->model    = $model;

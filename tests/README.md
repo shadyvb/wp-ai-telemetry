@@ -73,11 +73,25 @@ Then review `git diff tests/fixtures/observations/` and commit.
 
 Functional tests hit **real** OpenAI and your OTLP-backed observability stack; they are slow and require valid credentials.
 
+## Running the functional tests against another provider
+
+The functional tests are provider-neutral: set `AI_TEST_PROVIDER` to `openai`, `anthropic` or `google`
+and `AI_TEST_API_KEY` to that provider's key (see `.env.example`). `AI_TEST_BASE_URL` sends the
+provider's requests to a compatible gateway such as LiteLLM instead (OpenAI through its API profile
+filter, Anthropic and Google through a test-only `pre_http_request` redirect).
+
+Each provider/model combination has its own fixture set in `tests/fixtures/observations/<set>/`
+(`AI_TEST_FIXTURES`, default the provider id), because span names, finish reasons and the number
+of model turns legitimately differ between providers. A missing or mismatching fixture prints the
+actual normalized trace between `[fixture-actual:...]` markers so it can be reviewed and committed.
+
+CI runs one functional job per provider; a job is skipped when its key secret is not set.
+
 ## Tracing / functional tests failing?
 
 1. **`.env` location** — File must be `wp-ai-telemetry/.env` (next to `composer.json`), not the monorepo root. wp-env mounts that folder as `wp-content/plugins/wp-ai-telemetry/`.
 
-2. **All five variables** — `OPENAI_API_KEY`, `OTLP_ENDPOINT`, `OTLP_AUTH_USERNAME`, `OTLP_AUTH_PASSWORD`, `OTEL_BACKEND_PUBLIC_BASE_URL` must be non-empty or the bootstrap throws before tests run.
+2. **All five variables** — `AI_TEST_API_KEY` (or `OPENAI_API_KEY` for openai), `OTLP_ENDPOINT`, `OTLP_AUTH_USERNAME`, `OTLP_AUTH_PASSWORD`, `OTEL_BACKEND_PUBLIC_BASE_URL` must be non-empty or the bootstrap throws before tests run.
 
 3. **Langfuse: two different bases**
    - **`OTLP_ENDPOINT`** — Ingestion base (plugin adds `/v1/traces`). Example: `https://cloud.langfuse.com/api/public/otel` (EU) or `https://us.cloud.langfuse.com/api/public/otel` (US).
