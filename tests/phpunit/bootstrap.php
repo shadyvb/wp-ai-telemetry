@@ -51,7 +51,7 @@ require_once $wp_tests_dir . '/includes/functions.php';
 if ( \WP_AI_Telemetry\Tests\TestEnv::openAiBaseUrl() !== '' ) {
 	tests_add_filter(
 		'ai_provider_for_openai_api_profile',
-		static function ( $profile ) {
+		static function () {
 			static $compatible = null;
 			if ( $compatible === null ) {
 				$compatible = new \WP_AI_Telemetry\Tests\Support\OpenAiCompatibleProfile(

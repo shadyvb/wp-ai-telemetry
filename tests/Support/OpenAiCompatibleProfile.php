@@ -52,14 +52,17 @@ final class OpenAiCompatibleProfile implements OpenAiApiProfileInterface {
 		return in_array( $operation, [ OpenAiApiOperation::LIST_MODELS, OpenAiApiOperation::GENERATE_TEXT ], true );
 	}
 
+	// phpcs:ignore VariableAnalysis.CodeAnalysis.VariableAnalysis.UnusedVariable -- Signature required by the interface.
 	public function getRequestUrl( string $default_url, string $path, string $operation ): string {
 		return $this->base_url . '/' . ltrim( $path, '/' );
 	}
 
+	// phpcs:ignore VariableAnalysis.CodeAnalysis.VariableAnalysis.UnusedVariable -- Signature required by the interface.
 	public function prepareRequest( Request $request, string $operation ): Request {
 		return $request;
 	}
 
+	// phpcs:ignore VariableAnalysis.CodeAnalysis.VariableAnalysis.UnusedVariable -- Signature required by the interface.
 	public function normalizeResponse( Response $response, string $operation ): Response {
 		return $response;
 	}
@@ -70,6 +73,7 @@ final class OpenAiCompatibleProfile implements OpenAiApiProfileInterface {
 	 *
 	 * @return list<ModelMetadata>
 	 */
+	// phpcs:ignore VariableAnalysis.CodeAnalysis.VariableAnalysis.UnusedVariable -- Signature required by the interface.
 	public function parseModelMetadataList( Response $response ): ?array {
 		return [
 			new ModelMetadata(
