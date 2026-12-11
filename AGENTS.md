@@ -30,7 +30,7 @@ Session: `Session::merge_metadata()` after `Session::start()`; cleared on `start
 
 ## wp-env (standalone)
 
-- `.wp-env.json` pins **WordPress 6.9.1** (zip) and lists **`WordPress/ai-provider-for-openai`** in `plugins` so `@wordpress/env` clones the OpenAI provider from GitHub (includes `plugin.php`).
+- `.wp-env.json` pins **WordPress 6.9.1** (zip) and lists **`WordPress/ai-provider-for-openai#1.3.0`** in `plugins` (1.3.1+ requires WordPress 7.0) so `@wordpress/env` clones the OpenAI provider from GitHub (includes `plugin.php`).
 
 ## Layout
 
