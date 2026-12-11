@@ -67,8 +67,8 @@
         "type": "TOOL",
         "name": "wpab__wp-ai-telemetry-tests__add-numbers",
         "input": {
-            "b": 5,
-            "a": 3
+            "a": 3,
+            "b": 5
         },
         "output": "__TOOL_OUTPUT__",
         "metadata": {

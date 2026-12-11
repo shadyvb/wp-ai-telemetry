@@ -225,6 +225,10 @@ final class ObservationsFixtureNormalizer {
 				$out[ $k ] = $v;
 			}
 		}
+		// Providers return tool arguments in any key order; it carries no meaning.
+		if ( ! array_is_list( $out ) ) {
+			ksort( $out );
+		}
 		return $out;
 	}
 
