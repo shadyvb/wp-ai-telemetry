@@ -15,6 +15,31 @@ final class GenerationDebugLog {
 	public static function register(): void {
 		tests_add_filter( 'wp_ai_client_before_generate_result', [ self::class, 'before' ], 20 );
 		tests_add_filter( 'wp_ai_client_after_generate_result', [ self::class, 'after' ], 20 );
+		tests_add_filter( 'http_api_debug', [ self::class, 'http' ], 10, 5 );
+	}
+
+	/**
+	 * Logs method, URL (no query string), status and the error message of each HTTP call; never bodies or headers.
+	 *
+	 * @param array<string, mixed>|\WP_Error $response    HTTP response or error.
+	 * @param string                         $context     Context ("response").
+	 * @param string                         $transport   Transport class.
+	 * @param array<string, mixed>           $args        Request arguments.
+	 * @param string                         $url         Request URL.
+	 */
+	public static function http( $response, $context, $transport, $args, $url ): void {
+		unset( $context, $transport );
+		$url = strtok( (string) $url, '?' );
+		if ( str_contains( (string) $url, '/api/public/' ) ) {
+			return; // Langfuse export and lookup calls.
+		}
+		$status = is_wp_error( $response ) ? 'error: ' . $response->get_error_message() : (string) wp_remote_retrieve_response_code( $response );
+		$detail = '';
+		if ( ! is_wp_error( $response ) && (int) wp_remote_retrieve_response_code( $response ) >= 400 ) {
+			// Error bodies hold the provider's error message, not prompt text.
+			$detail = ' body=' . substr( (string) wp_remote_retrieve_body( $response ), 0, 300 );
+		}
+		self::write( 'http ' . strtoupper( (string) ( $args['method'] ?? 'GET' ) ) . ' ' . $url . ' -> ' . $status . $detail );
 	}
 
 	/**

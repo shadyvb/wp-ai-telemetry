@@ -17,7 +17,7 @@
                 "gen_ai.system_instructions": "You are a test harness assistant. When a tool is required to answer, call it exactly once with the parameters implied by the user. Then answer using the tool result. Be brief.",
                 "gen_ai.conversation.id": "__CONVERSATION_ID__",
                 "gen_ai.response.model": "__MODEL__",
-                "gen_ai.response.finish_reasons": "[\"stop\"]"
+                "gen_ai.response.finish_reasons": "[\"stop\",\"tool_calls\"]"
             },
             "resourceAttributes": {
                 "service.name": "wordpress",

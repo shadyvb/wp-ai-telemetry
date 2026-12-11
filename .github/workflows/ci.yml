@@ -107,6 +107,8 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
+      # The jobs share one Langfuse project, whose public API times out (HTTP 524) under parallel load.
+      max-parallel: 2
       matrix:
         include:
           - name: OpenAI
