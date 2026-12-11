@@ -58,7 +58,7 @@ class AiClientTracingTest extends WP_UnitTestCase {
 		$before_count = did_action( 'wp_ai_client_before_generate_result' );
 		$after_count  = did_action( 'wp_ai_client_after_generate_result' );
 
-		$result = $this->generate( 'Say hello.', FakeTextModel::text( 'Hello from the fake model.' ) );
+		$result = $this->generate( 'Say hello.', FakeTextModel::text( 'Hello from the fake model.' ), 0.2 );
 
 		self::assertSame( 'Hello from the fake model.', $result->toText() );
 		self::assertSame( $before_count + 1, did_action( 'wp_ai_client_before_generate_result' ), 'Before-generate hook did not fire.' );
@@ -72,6 +72,7 @@ class AiClientTracingTest extends WP_UnitTestCase {
 		self::assertSame( FakeTextModel::PROVIDER_ID, $this->attr( $span, 'gen_ai.provider.name' ) );
 		self::assertSame( 'chat', $this->attr( $span, 'gen_ai.operation.name' ) );
 		self::assertSame( FakeTextModel::MODEL_ID, $this->attr( $span, 'gen_ai.request.model' ) );
+		self::assertSame( 0.2, $this->attr( $span, 'gen_ai.request.temperature' ) );
 		self::assertSame( FakeTextModel::MODEL_ID, $this->attr( $span, 'gen_ai.response.model' ) );
 		self::assertSame( FakeTextModel::INPUT_TOKENS, $this->attr( $span, 'gen_ai.usage.input_tokens' ) );
 		self::assertSame( FakeTextModel::OUTPUT_TOKENS, $this->attr( $span, 'gen_ai.usage.output_tokens' ) );
@@ -154,10 +155,16 @@ class AiClientTracingTest extends WP_UnitTestCase {
 	}
 
 	/**
-	 * @param string|list<\WordPress\AiClient\Messages\DTO\Message> $prompt Prompt text or message history.
+	 * @param string|list<\WordPress\AiClient\Messages\DTO\Message> $prompt      Prompt text or message history.
+	 * @param FakeTextModel                                          $model       Scripted model to answer.
+	 * @param float|null                                             $temperature Optional sampling temperature.
 	 */
-	private function generate( string|array $prompt, FakeTextModel $model ): GenerativeAiResult {
-		$result = wp_ai_client_prompt( $prompt )->using_model( $model )->generate_text_result();
+	private function generate( string|array $prompt, FakeTextModel $model, ?float $temperature = null ): GenerativeAiResult {
+		$builder = wp_ai_client_prompt( $prompt )->using_model( $model );
+		if ( $temperature !== null ) {
+			$builder = $builder->using_temperature( $temperature );
+		}
+		$result = $builder->generate_text_result();
 		if ( is_wp_error( $result ) ) {
 			self::fail( 'generate_text_result() returned WP_Error: ' . $result->get_error_message() );
 		}

@@ -23,7 +23,6 @@ final class AgenticPromptRunner {
 			return new \WP_Error( 'no_ai_client', 'wp_ai_client_prompt is not available.' );
 		}
 		$builder = wp_ai_client_prompt( $prompt )->using_provider( $provider )
-			->using_temperature( 0.2 )
 			->using_system_instruction(
 				'You are a test harness assistant. Follow the user instructions exactly. Be brief.'
 			);
@@ -49,7 +48,6 @@ final class AgenticPromptRunner {
 			return new \WP_Error( 'no_ai_client', 'wp_ai_client_prompt is not available.' );
 		}
 		$builder  = wp_ai_client_prompt( $prompt )->using_provider( $provider )
-			->using_temperature( 0.2 )
 			->using_system_instruction(
 				'You are a test harness assistant. When a tool is required to answer, call it exactly once with the parameters implied by the user. Then answer using the tool result. Be brief.'
 			);
