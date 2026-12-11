@@ -136,6 +136,10 @@ class OtlpTraceFunctionalTest extends WP_UnitTestCase {
 		self::assertFileExists( $path, 'Missing fixture: ' . $fixture_file . ' — run composer record-functional-fixtures' );
 		$expected = rtrim( (string) file_get_contents( $path ), "\n" );
 		$actual   = ObservationsFixtureNormalizer::normalizeObservationsList( $observations );
+		if ( $expected !== $actual ) {
+			// Print the actual normalized output so a mismatch can be inspected (and re-recorded) from CI logs.
+			fwrite( STDERR, "\n[fixture-actual:{$fixture_file}]\n" . $actual . "\n[/fixture-actual]\n" ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fwrite
+		}
 		self::assertTrue(
 			$expected === $actual,
 			'Normalized observations mismatch for ' . $fixture_file
