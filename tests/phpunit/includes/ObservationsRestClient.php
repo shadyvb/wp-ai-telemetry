@@ -136,20 +136,29 @@ final class ObservationsRestClient {
 	 * @return array<string, mixed>
 	 */
 	private function request_json( string $url ): array {
-		$response = wp_remote_get(
-			$url,
-			[
-				'timeout' => 60,
-				'headers' => [
-					'Authorization' => $this->auth_header,
-					'Accept'        => 'application/json',
-				],
-			]
-		);
+		// Langfuse's public API sometimes times out (HTTP 524) or rate-limits; retry those a few times.
+		$attempts = 3;
+		for ( $attempt = 1; ; $attempt++ ) {
+			$response = wp_remote_get(
+				$url,
+				[
+					'timeout' => 60,
+					'headers' => [
+						'Authorization' => $this->auth_header,
+						'Accept'        => 'application/json',
+					],
+				]
+			);
+			$code      = is_wp_error( $response ) ? 0 : (int) wp_remote_retrieve_response_code( $response );
+			$retryable = is_wp_error( $response ) || $code === 429 || $code >= 500;
+			if ( ! $retryable || $attempt >= $attempts ) {
+				break;
+			}
+			sleep( 5 * $attempt );
+		}
 		if ( is_wp_error( $response ) ) {
 			throw new \RuntimeException( 'Observations REST HTTP error: ' . $response->get_error_message() );
 		}
-		$code = (int) wp_remote_retrieve_response_code( $response );
 		$body = (string) wp_remote_retrieve_body( $response );
 		if ( $code < 200 || $code >= 300 ) {
 			throw new \RuntimeException(
