@@ -112,7 +112,10 @@ jobs:
         run: npm run test-php -- --testsuite=functional
 
       - name: PHPUnit (multisite smoke)
+        # Run even when the functional suite fails (e.g. OpenAI quota), so these results still show.
+        if: ${{ !cancelled() }}
         run: npm run test-php-multisite
 
       - name: PHPUnit (telemetry-disabled bootstrap)
+        if: ${{ !cancelled() }}
         run: npx wp-env run tests-cli --env-cwd=wp-content/plugins/wp-ai-telemetry ./vendor/bin/phpunit -c phpunit-disabled.xml.dist --verbose
