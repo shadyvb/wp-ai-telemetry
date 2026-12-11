@@ -112,7 +112,10 @@ final class ObservationsFixtureNormalizer {
 		$input  = self::redactMarkersDeep( $input );
 		$output = self::redactGenerationOutput( $type, $output );
 		$meta   = self::redactAttributesOutput( $meta );
-		if ( $type === 'TOOL' && is_array( $input ) ) {
+		if ( $type === 'TOOL' ) {
+			// "noop" is an unused filler argument that some models send and others omit ("{}" / null).
+			$input = is_array( $input ) ? $input : [];
+			unset( $input['noop'] );
 			$input = self::redactToolInputValues( $input );
 		}
 		if ( $type === 'TOOL' && $output !== null && $output !== '' ) {

@@ -108,6 +108,8 @@ tests_add_filter(
 							'description' => 'Unused; OpenAI requires a non-empty properties map.',
 						],
 					],
+					// Providers turn a no-argument call ("{}") into null input; default it to an empty object.
+					'default'    => [],
 				],
 				'execute_callback'    => static function (): string {
 					return 'forty-two';
