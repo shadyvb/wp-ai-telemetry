@@ -294,7 +294,9 @@ class Telemetry {
 		foreach ( $messages as $message ) {
 			$role = $message->getRole();
 			foreach ( $message->getParts() as $part ) {
-				$text = $part->getText();
+				// Skip reasoning ("thought" channel) parts: providers that return thinking blocks
+				// (e.g. Anthropic, Gemini) put them before the answer.
+				$text = $part->getChannel()->isContent() ? $part->getText() : null;
 				if ( $text !== null ) {
 					$input_msgs[] = [
 						'role'    => $role->value,

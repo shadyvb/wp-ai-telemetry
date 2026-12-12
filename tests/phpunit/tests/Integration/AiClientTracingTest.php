@@ -7,6 +7,7 @@ namespace WP_AI_Telemetry\Tests\Integration;
 use OpenTelemetry\SDK\Trace\SpanDataInterface;
 use WordPress\AiClient\Messages\DTO\MessagePart;
 use WordPress\AiClient\Messages\DTO\ModelMessage;
+use WordPress\AiClient\Messages\Enums\MessagePartChannelEnum;
 use WordPress\AiClient\Messages\DTO\UserMessage;
 use WordPress\AiClient\Results\DTO\GenerativeAiResult;
 use WordPress\AiClient\Tools\DTO\FunctionResponse;
@@ -152,6 +153,26 @@ class AiClientTracingTest extends WP_UnitTestCase {
 				self::assertSame( $root->getSpanId(), $span->getParentSpanId(), $span->getName() . ' should be a child of the root span.' );
 			}
 		}
+	}
+
+	public function test_input_messages_skip_reasoning_parts(): void {
+		$history = [
+			new UserMessage( [ new MessagePart( 'First question.' ) ] ),
+			new ModelMessage(
+				[
+					new MessagePart( 'Private reasoning about the question.', MessagePartChannelEnum::thought() ),
+					new MessagePart( 'First answer.' ),
+				]
+			),
+			new UserMessage( [ new MessagePart( 'Second question.' ) ] ),
+		];
+		$this->generate( $history, FakeTextModel::text( 'Second answer.' ) );
+
+		$spans = SpanCapture::spans();
+		self::assertCount( 1, $spans );
+		$input = (string) $this->attr( $spans[0], 'gen_ai.input.messages' );
+		self::assertStringContainsString( 'First answer.', $input );
+		self::assertStringNotContainsString( 'Private reasoning', $input );
 	}
 
 	public function test_finish_reasons_cover_every_candidate(): void {
