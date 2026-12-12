@@ -294,7 +294,9 @@ class Telemetry {
 		foreach ( $messages as $message ) {
 			$role = $message->getRole();
 			foreach ( $message->getParts() as $part ) {
-				$text = $part->getText();
+				// Skip reasoning ("thought" channel) parts: providers that return thinking blocks
+				// (e.g. Anthropic, Gemini) put them before the answer.
+				$text = $part->getChannel()->isContent() ? $part->getText() : null;
 				if ( $text !== null ) {
 					$input_msgs[] = [
 						'role'    => $role->value,
@@ -425,9 +427,8 @@ class Telemetry {
 			}
 		}
 
-		// gen_ai.response.finish_reasons is a string array per spec; encode as JSON.
-		$finish_reason = $this->get_finish_reason( $result );
-		$span->setAttribute( 'gen_ai.response.finish_reasons', wp_json_encode( [ $finish_reason ] ) );
+		// gen_ai.response.finish_reasons is a string array (one entry per candidate) per spec; encode as JSON.
+		$span->setAttribute( 'gen_ai.response.finish_reasons', wp_json_encode( $this->get_finish_reasons( $result ) ) );
 
 		if ( $duration > 0 ) {
 			$span->setAttribute( 'wp_ai.duration_ms', (int) round( $duration * 1000 ) );
@@ -758,17 +759,21 @@ class Telemetry {
 	}
 
 	/**
-	 * Extracts finish reason from the result.
+	 * Extracts the finish reason of every candidate in the result.
+	 *
+	 * Providers differ in how they map a response to candidates: some return a single
+	 * candidate, others one per output item (e.g. a text item and a tool-call item), so
+	 * reading only the first candidate can misreport a tool-call turn as "stop".
 	 *
 	 * @param \WordPress\AiClient\Results\DTO\GenerativeAiResult $result The model response.
-	 * @return string Finish reason string from the first candidate.
+	 * @return list<string> One finish reason per candidate, or [ 'unknown' ] when there are none.
 	 */
-	private function get_finish_reason( \WordPress\AiClient\Results\DTO\GenerativeAiResult $result ): string {
-		$candidates = $result->getCandidates();
-		if ( empty( $candidates ) ) {
-			return 'unknown';
+	private function get_finish_reasons( \WordPress\AiClient\Results\DTO\GenerativeAiResult $result ): array {
+		$reasons = [];
+		foreach ( $result->getCandidates() as $candidate ) {
+			$reasons[] = $candidate->getFinishReason()->value;
 		}
-		return $candidates[0]->getFinishReason()->value;
+		return $reasons === [] ? [ 'unknown' ] : $reasons;
 	}
 
 	/**

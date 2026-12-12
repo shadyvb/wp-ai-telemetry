@@ -112,7 +112,10 @@ final class ObservationsFixtureNormalizer {
 		$input  = self::redactMarkersDeep( $input );
 		$output = self::redactGenerationOutput( $type, $output );
 		$meta   = self::redactAttributesOutput( $meta );
-		if ( $type === 'TOOL' && is_array( $input ) ) {
+		if ( $type === 'TOOL' ) {
+			// "noop" is an unused filler argument that some models send and others omit ("{}" / null).
+			$input = is_array( $input ) ? $input : [];
+			unset( $input['noop'] );
 			$input = self::redactToolInputValues( $input );
 		}
 		if ( $type === 'TOOL' && $output !== null && $output !== '' ) {
@@ -134,8 +137,9 @@ final class ObservationsFixtureNormalizer {
 	}
 
 	private static function normalizeSpanName( string $name ): string {
-		if ( preg_match( '#^chat openai/.+$#', $name ) === 1 ) {
-			return 'chat openai/__MODEL__';
+		// "{operation} {provider}/{model}" → keep the provider, mask the model id.
+		if ( preg_match( '#^(chat [a-z0-9_.-]+)/.+$#', $name, $m ) === 1 ) {
+			return $m[1] . '/__MODEL__';
 		}
 		return $name;
 	}
@@ -220,6 +224,10 @@ final class ObservationsFixtureNormalizer {
 			} else {
 				$out[ $k ] = $v;
 			}
+		}
+		// Providers return tool arguments in any key order; it carries no meaning.
+		if ( ! array_is_list( $out ) ) {
+			ksort( $out );
 		}
 		return $out;
 	}

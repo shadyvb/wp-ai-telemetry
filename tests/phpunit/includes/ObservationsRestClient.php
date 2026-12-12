@@ -15,8 +15,11 @@ final class ObservationsRestClient {
 
 	/**
 	 * How many times functional tests poll traces/observations (e.g. Langfuse public API) before failing.
+	 *
+	 * Polls are 2 seconds apart. Langfuse ingests OTLP asynchronously, and a multi-span tool-call trace can take
+	 * longer than 10 seconds to become searchable, so allow about 40 seconds.
 	 */
-	public const PUBLIC_API_POLL_MAX_ATTEMPTS = 5;
+	public const PUBLIC_API_POLL_MAX_ATTEMPTS = 20;
 
 	/**
 	 * Max paginated `/api/public/traces` requests per {@see findTraceIdByMarker()} call (100 traces per page).
@@ -133,20 +136,29 @@ final class ObservationsRestClient {
 	 * @return array<string, mixed>
 	 */
 	private function request_json( string $url ): array {
-		$response = wp_remote_get(
-			$url,
-			[
-				'timeout' => 60,
-				'headers' => [
-					'Authorization' => $this->auth_header,
-					'Accept'        => 'application/json',
-				],
-			]
-		);
+		// Langfuse's public API sometimes times out (HTTP 524) or rate-limits; retry those a few times.
+		$attempts = 5;
+		for ( $attempt = 1; ; $attempt++ ) {
+			$response  = wp_remote_get(
+				$url,
+				[
+					'timeout' => 60,
+					'headers' => [
+						'Authorization' => $this->auth_header,
+						'Accept'        => 'application/json',
+					],
+				]
+			);
+			$code      = is_wp_error( $response ) ? 0 : (int) wp_remote_retrieve_response_code( $response );
+			$retryable = is_wp_error( $response ) || $code === 429 || $code >= 500;
+			if ( ! $retryable || $attempt >= $attempts ) {
+				break;
+			}
+			sleep( 5 * $attempt );
+		}
 		if ( is_wp_error( $response ) ) {
 			throw new \RuntimeException( 'Observations REST HTTP error: ' . $response->get_error_message() );
 		}
-		$code = (int) wp_remote_retrieve_response_code( $response );
 		$body = (string) wp_remote_retrieve_body( $response );
 		if ( $code < 200 || $code >= 300 ) {
 			throw new \RuntimeException(

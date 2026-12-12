@@ -65,7 +65,7 @@ jobs:
         run: composer lint
 
   test:
-    name: PHPUnit (unit, multisite, optional functional)
+    name: PHPUnit (unit, multisite)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -86,30 +86,125 @@ jobs:
       - name: npm ci
         run: npm ci
 
-      # Mounted into wp-env as wp-content/plugins/wp-ai-telemetry/.env (see TestEnv / tests README).
-      - name: Write .env for functional tests
-        if: ${{ secrets.OPENAI_API_KEY != '' }}
-        run: |
-          cat > .env <<EOF
-          OPENAI_API_KEY=${{ secrets.OPENAI_API_KEY }}
-          OTLP_ENDPOINT=${{ secrets.OTLP_ENDPOINT }}
-          OTLP_AUTH_USERNAME=${{ secrets.OTLP_AUTH_USERNAME }}
-          OTLP_AUTH_PASSWORD=${{ secrets.OTLP_AUTH_PASSWORD }}
-          OTEL_BACKEND_PUBLIC_BASE_URL=${{ secrets.OTEL_BACKEND_PUBLIC_BASE_URL }}
-          EOF
-
       - name: Start wp-env
         run: npx wp-env start
 
       - name: PHPUnit (unit, single site)
         run: npm run test-php -- --testsuite=unit
 
-      - name: PHPUnit (functional - OpenAI and OTLP)
-        if: ${{ secrets.OPENAI_API_KEY != '' }}
-        run: npm run test-php -- --testsuite=functional
-
       - name: PHPUnit (multisite smoke)
+        if: ${{ !cancelled() }}
         run: npm run test-php-multisite
 
       - name: PHPUnit (telemetry-disabled bootstrap)
+        if: ${{ !cancelled() }}
         run: npx wp-env run tests-cli --env-cwd=wp-content/plugins/wp-ai-telemetry ./vendor/bin/phpunit -c phpunit-disabled.xml.dist --verbose
+
+  functional:
+    # The same functional suite against each provider plugin, exporting real traces over OTLP.
+    # A provider is skipped when its key secret is not set.
+    name: Functional (${{ matrix.name }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      # The jobs share one Langfuse project, whose public API times out (HTTP 524) under parallel load.
+      max-parallel: 1
+      matrix:
+        include:
+          - name: OpenAI
+            provider: openai
+            fixtures: openai
+            plugin: WordPress/ai-provider-for-openai#1.3.1
+            model: gpt-5.4-nano
+            key_secret: AI_TEST_OPENAI_API_KEY
+            gateway: false
+          - name: Google Gemini
+            provider: google
+            plugin: WordPress/ai-provider-for-google#1.3.1
+            fixtures: google
+            model: gemini-2.5-flash
+            key_secret: AI_TEST_GOOGLE_API_KEY
+            gateway: false
+          # Through a LiteLLM gateway (GLM behind it), in the OpenAI Responses and Anthropic Messages formats.
+          - name: OpenAI format via LiteLLM (GLM)
+            provider: openai
+            fixtures: openai-litellm-glm
+            plugin: WordPress/ai-provider-for-openai#1.3.1
+            key_secret: AI_TEST_LITELLM_API_KEY
+            gateway: true
+          - name: Anthropic format via LiteLLM (GLM)
+            provider: anthropic
+            plugin: WordPress/ai-provider-for-anthropic#1.0.6
+            fixtures: anthropic-litellm-glm
+            # LiteLLM alias that passes through to Z.AI's native Anthropic API.
+            model: glm-5.3-flash-anthropic
+            key_secret: AI_TEST_LITELLM_API_KEY
+            gateway: true
+    env:
+      # The secrets context is not allowed in a step's `if:`, so expose it through env.
+      AI_TEST_API_KEY: ${{ secrets[matrix.key_secret] }}
+    steps:
+      - uses: actions/checkout@v4
+        if: ${{ env.AI_TEST_API_KEY != '' }}
+
+      - uses: shivammathur/setup-php@v2
+        if: ${{ env.AI_TEST_API_KEY != '' }}
+        with:
+          php-version: '8.2'
+          coverage: none
+
+      - uses: actions/setup-node@v4
+        if: ${{ env.AI_TEST_API_KEY != '' }}
+        with:
+          node-version-file: '.nvmrc'
+          cache: npm
+
+      - name: Composer install
+        if: ${{ env.AI_TEST_API_KEY != '' }}
+        uses: ramsey/composer-install@v3
+
+      - name: Use the core AI Client (drop the bundled one, like the release zip)
+        if: ${{ env.AI_TEST_API_KEY != '' }}
+        run: |
+          composer remove --dev wordpress/wp-ai-client --no-interaction --no-progress
+          if [ -e vendor/wordpress ]; then
+            echo "::error::vendor/wordpress is still present; core's AI Client would be shadowed."
+            exit 1
+          fi
+
+      - name: npm ci
+        if: ${{ env.AI_TEST_API_KEY != '' }}
+        run: npm ci
+
+      # Mounted into wp-env as wp-content/plugins/wp-ai-telemetry/.env (see TestEnv / tests README).
+      - name: Write .env for functional tests
+        if: ${{ env.AI_TEST_API_KEY != '' }}
+        run: |
+          cat > .env <<EOF
+          AI_TEST_PROVIDER=${{ matrix.provider }}
+          AI_TEST_FIXTURES=${{ matrix.fixtures }}
+          AI_TEST_API_KEY=${{ env.AI_TEST_API_KEY }}
+          AI_TEST_MODEL=${{ matrix.model || secrets.AI_TEST_LITELLM_MODEL }}
+          AI_TEST_BASE_URL=${{ matrix.gateway && secrets.AI_TEST_LITELLM_BASE_URL || '' }}
+          WP_AI_TELEMETRY_TESTS_DEBUG=1
+          OTLP_ENDPOINT=${{ secrets.OTLP_ENDPOINT }}
+          OTLP_AUTH_USERNAME=${{ secrets.OTLP_AUTH_USERNAME }}
+          OTLP_AUTH_PASSWORD=${{ secrets.OTLP_AUTH_PASSWORD }}
+          OTEL_BACKEND_PUBLIC_BASE_URL=${{ secrets.OTEL_BACKEND_PUBLIC_BASE_URL }}
+          EOF
+
+      # Current provider plugins need WordPress 7.0+ (AI Client in core); load only the one under test.
+      - name: Point wp-env at WordPress 7.2 with the ${{ matrix.provider }} provider
+        if: ${{ env.AI_TEST_API_KEY != '' }}
+        run: |
+          jq -n --arg plugin '${{ matrix.plugin }}' \
+            '{core: "https://downloads.wordpress.org/release/wordpress-7.2.zip", plugins: [".", $plugin]}' > .wp-env.override.json
+          cat .wp-env.override.json
+
+      - name: Start wp-env
+        if: ${{ env.AI_TEST_API_KEY != '' }}
+        run: npx wp-env start
+
+      - name: PHPUnit (functional)
+        if: ${{ env.AI_TEST_API_KEY != '' }}
+        run: npm run test-php -- --testsuite=functional
