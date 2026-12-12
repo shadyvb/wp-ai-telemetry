@@ -29,12 +29,14 @@ $GLOBALS['wp_tests_options'] = array_merge(
 	(array) ( $GLOBALS['wp_tests_options'] ?? [] ),
 	[
 		'active_plugins'                    => [
-			'ai-provider-for-openai/plugin.php',
+			\WP_AI_Telemetry\Tests\TestEnv::providerPlugin(),
 			'wp-ai-telemetry/plugin.php',
 		],
-		'wp_ai_client_provider_credentials' => \WP_AI_Telemetry\Tests\TestEnv::openAiCredentialsOption(),
+		'wp_ai_client_provider_credentials' => \WP_AI_Telemetry\Tests\TestEnv::credentialsOption(),
 		'wp_ai_telemetry_settings'          => \WP_AI_Telemetry\Tests\TestEnv::wpAiTelemetrySettings( true ),
-	]
+	],
+	// WordPress 7.0+ reads provider keys from its Connectors settings instead.
+	\WP_AI_Telemetry\Tests\TestEnv::connectorKeyOptions()
 );
 
 if ( false !== getenv( 'WP_TESTS_DIR' ) ) {
@@ -50,6 +52,43 @@ require_once $wp_tests_dir . '/includes/functions.php';
 // Optional request/response diagnostics on STDERR (no message text): WP_AI_TELEMETRY_TESTS_DEBUG=1.
 if ( \WP_AI_Telemetry\Tests\TestEnv::envString( 'WP_AI_TELEMETRY_TESTS_DEBUG' ) === '1' ) {
 	\WP_AI_Telemetry\Tests\Support\GenerationDebugLog::register();
+}
+
+// Send the provider's requests to a compatible gateway (e.g. LiteLLM) when AI_TEST_BASE_URL is set.
+if ( \WP_AI_Telemetry\Tests\TestEnv::baseUrl() !== '' ) {
+	if ( \WP_AI_Telemetry\Tests\TestEnv::provider() === 'openai' ) {
+		// The OpenAI provider supports alternate endpoints natively; the profile also lists the model,
+		// because the provider's own model catalog only recognises OpenAI model ids.
+		tests_add_filter(
+			'ai_provider_for_openai_api_profile',
+			static function () {
+				static $compatible = null;
+				if ( $compatible === null ) {
+					$compatible = new \WP_AI_Telemetry\Tests\Support\OpenAiCompatibleProfile(
+						\WP_AI_Telemetry\Tests\TestEnv::baseUrl(),
+						\WP_AI_Telemetry\Tests\TestEnv::model()
+					);
+				}
+				return $compatible;
+			}
+		);
+	} else {
+		tests_add_filter(
+			'pre_http_request',
+			static function ( $preempt, $args, $url ) {
+				static $redirect = null;
+				if ( $redirect === null ) {
+					$redirect = new \WP_AI_Telemetry\Tests\Support\EndpointRedirect(
+						\WP_AI_Telemetry\Tests\Support\EndpointRedirect::PROVIDER_BASE_URLS[ \WP_AI_Telemetry\Tests\TestEnv::provider() ],
+						\WP_AI_Telemetry\Tests\TestEnv::baseUrl()
+					);
+				}
+				return $redirect->maybe_redirect( $preempt, $args, $url );
+			},
+			10,
+			3
+		);
+	}
 }
 
 tests_add_filter(

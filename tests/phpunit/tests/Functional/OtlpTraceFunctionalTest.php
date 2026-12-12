@@ -8,6 +8,7 @@ use WP_AI_Telemetry\Session;
 use WP_AI_Telemetry\Tests\ObservationsFixtureNormalizer;
 use WP_AI_Telemetry\Tests\ObservationsRestClient;
 use WP_AI_Telemetry\Tests\Support\AgenticPromptRunner;
+use WP_AI_Telemetry\Tests\TestEnv;
 use WP_UnitTestCase;
 
 /**
@@ -38,17 +39,17 @@ class OtlpTraceFunctionalTest extends WP_UnitTestCase {
 		parent::tearDown();
 	}
 
-	public function test_s1_single_turn_openai_matches_fixture(): void {
+	public function test_s1_single_turn_matches_fixture(): void {
 		$marker = wp_generate_uuid4();
 		$prompt = AgenticPromptRunner::withTestMarker( 'Reply with exactly the word: pong', $marker );
-		$result = AgenticPromptRunner::runSingleTurnText( $prompt, 'openai' );
+		$result = AgenticPromptRunner::runSingleTurnText( $prompt );
 		$this->assertGeneratesString( $result );
 		$obs = $this->waitForObservationsByMarker( $marker );
 		ObservationsFixtureNormalizer::assertFinalGenerationOutputExists( $obs );
 		$this->assertMatchesFixture( 's1-single-turn.json', $obs );
 	}
 
-	public function test_s2_single_ability_openai_matches_fixture(): void {
+	public function test_s2_single_ability_matches_fixture(): void {
 		$marker = wp_generate_uuid4();
 		$prompt = AgenticPromptRunner::withTestMarker(
 			'You must call the return_constant tool once (no arguments). Then reply using only the tool output, one word.',
@@ -56,7 +57,7 @@ class OtlpTraceFunctionalTest extends WP_UnitTestCase {
 		);
 		$result = AgenticPromptRunner::runWithAbilities(
 			$prompt,
-			'openai',
+			null,
 			[ 'wp-ai-telemetry-tests/return-constant' ]
 		);
 		$this->assertGeneratesString( $result );
@@ -65,7 +66,7 @@ class OtlpTraceFunctionalTest extends WP_UnitTestCase {
 		$this->assertMatchesFixture( 's2-one-ability.json', $obs );
 	}
 
-	public function test_s3_two_abilities_openai_matches_fixture(): void {
+	public function test_s3_two_abilities_matches_fixture(): void {
 		$marker = wp_generate_uuid4();
 		$prompt = AgenticPromptRunner::withTestMarker(
 			'Use the add_numbers tool with a=3 and b=5 only. Reply with the single integer result, digits only.',
@@ -73,7 +74,7 @@ class OtlpTraceFunctionalTest extends WP_UnitTestCase {
 		);
 		$result = AgenticPromptRunner::runWithAbilities(
 			$prompt,
-			'openai',
+			null,
 			[
 				'wp-ai-telemetry-tests/return-constant',
 				'wp-ai-telemetry-tests/add-numbers',
@@ -92,12 +93,12 @@ class OtlpTraceFunctionalTest extends WP_UnitTestCase {
 		$m2 = wp_generate_uuid4();
 		$r1 = AgenticPromptRunner::runSingleTurnText(
 			AgenticPromptRunner::withTestMarker( 'Reply with exactly: alpha', $m1 ),
-			'openai'
+			null
 		);
 		$this->assertGeneratesString( $r1 );
 		$r2 = AgenticPromptRunner::runSingleTurnText(
 			AgenticPromptRunner::withTestMarker( 'Reply with exactly: beta', $m2 ),
-			'openai'
+			null
 		);
 		$this->assertGeneratesString( $r2 );
 		Session::end();
@@ -117,7 +118,7 @@ class OtlpTraceFunctionalTest extends WP_UnitTestCase {
 				'Call return_constant once, then answer with that constant only.',
 				$marker
 			),
-			'openai',
+			null,
 			[ 'wp-ai-telemetry-tests/return-constant' ]
 		);
 		$this->assertGeneratesString( $result );
@@ -133,18 +134,19 @@ class OtlpTraceFunctionalTest extends WP_UnitTestCase {
 	 * @param list<array<string, mixed>> $observations
 	 */
 	private function assertMatchesFixture( string $fixture_file, array $observations ): void {
-		$path = dirname( __DIR__, 4 ) . '/tests/fixtures/observations/' . $fixture_file;
-		self::assertFileExists( $path, 'Missing fixture: ' . $fixture_file . ' — run composer record-functional-fixtures' );
-		$expected = rtrim( (string) file_get_contents( $path ), "\n" );
+		$set      = TestEnv::fixtureSet();
+		$path     = dirname( __DIR__, 4 ) . '/tests/fixtures/observations/' . $set . '/' . $fixture_file;
 		$actual   = ObservationsFixtureNormalizer::normalizeObservationsList( $observations );
+		$expected = is_readable( $path ) ? rtrim( (string) file_get_contents( $path ), "\n" ) : null;
 		if ( $expected !== $actual ) {
 			// Print the actual normalized output so a mismatch can be inspected (and re-recorded) from CI logs.
-			fwrite( STDERR, "\n[fixture-actual:{$fixture_file}]\n" . $actual . "\n[/fixture-actual]\n" ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fwrite
+			fwrite( STDERR, "\n[fixture-actual:{$set}/{$fixture_file}]\n" . $actual . "\n[/fixture-actual]\n" ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fwrite
 		}
+		self::assertNotNull( $expected, "Missing fixture {$set}/{$fixture_file}: record it with composer record-functional-fixtures, or copy the [fixture-actual] block printed above." );
 		self::assertTrue(
 			$expected === $actual,
-			'Normalized observations mismatch for ' . $fixture_file
-				. ' (expected bytes ' . strlen( $expected ) . ', actual ' . strlen( $actual ) . ')'
+			'Normalized observations mismatch for ' . $set . '/' . $fixture_file
+				. ' (expected bytes ' . strlen( (string) $expected ) . ', actual ' . strlen( $actual ) . ')'
 		);
 	}
 
