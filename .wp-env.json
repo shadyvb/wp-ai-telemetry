@@ -3,7 +3,7 @@
 	"phpVersion": "8.2",
 	"plugins": [
 		".",
-		"WordPress/ai-provider-for-openai"
+		"WordPress/ai-provider-for-openai#1.3.0"
 	],
 	"config": {
 		"WP_DEBUG": true,

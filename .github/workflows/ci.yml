@@ -67,6 +67,9 @@ jobs:
   test:
     name: PHPUnit (unit, multisite, optional functional)
     runs-on: ubuntu-latest
+    env:
+      # The secrets context is not allowed in a step's `if:`, so expose it through env.
+      OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
     steps:
       - uses: actions/checkout@v4
 
@@ -88,7 +91,7 @@ jobs:
 
       # Mounted into wp-env as wp-content/plugins/wp-ai-telemetry/.env (see TestEnv / tests README).
       - name: Write .env for functional tests
-        if: ${{ secrets.OPENAI_API_KEY != '' }}
+        if: ${{ env.OPENAI_API_KEY != '' }}
         run: |
           cat > .env <<EOF
           OPENAI_API_KEY=${{ secrets.OPENAI_API_KEY }}
@@ -105,11 +108,14 @@ jobs:
         run: npm run test-php -- --testsuite=unit
 
       - name: PHPUnit (functional - OpenAI and OTLP)
-        if: ${{ secrets.OPENAI_API_KEY != '' }}
+        if: ${{ env.OPENAI_API_KEY != '' }}
         run: npm run test-php -- --testsuite=functional
 
       - name: PHPUnit (multisite smoke)
+        # Run even when the functional suite fails (e.g. OpenAI quota), so these results still show.
+        if: ${{ !cancelled() }}
         run: npm run test-php-multisite
 
       - name: PHPUnit (telemetry-disabled bootstrap)
+        if: ${{ !cancelled() }}
         run: npx wp-env run tests-cli --env-cwd=wp-content/plugins/wp-ai-telemetry ./vendor/bin/phpunit -c phpunit-disabled.xml.dist --verbose
