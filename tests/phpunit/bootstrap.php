@@ -47,6 +47,11 @@ if ( false !== getenv( 'WP_TESTS_DIR' ) ) {
 
 require_once $wp_tests_dir . '/includes/functions.php';
 
+// Optional request/response diagnostics on STDERR (no message text): WP_AI_TELEMETRY_TESTS_DEBUG=1.
+if ( \WP_AI_Telemetry\Tests\TestEnv::envString( 'WP_AI_TELEMETRY_TESTS_DEBUG' ) === '1' ) {
+	\WP_AI_Telemetry\Tests\Support\GenerationDebugLog::register();
+}
+
 tests_add_filter(
 	'wp_abilities_api_categories_init',
 	static function (): void {
