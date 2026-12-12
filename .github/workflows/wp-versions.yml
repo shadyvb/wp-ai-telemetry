@@ -1,0 +1,111 @@
+name: WordPress versions
+
+# Runs the integration suite (no API keys, no OTLP backend) against each supported
+# WordPress release, so a core change to the AI Client hooks shows up here first.
+on:
+  push:
+    branches:
+      - main
+      - trunk
+      - 'feature/**'
+      - 'release/**'
+    paths:
+      - '.github/workflows/wp-versions.yml'
+      - '**.php'
+      - 'phpunit-integration.xml.dist'
+      - 'tests/**'
+      - 'composer.json'
+      - 'composer.lock'
+      - 'patches/**'
+      - 'package.json'
+      - 'package-lock.json'
+  pull_request:
+  schedule:
+    # Weekly, to catch new WordPress releases and trunk changes.
+    - cron: '0 6 * * 1'
+  workflow_dispatch:
+
+concurrency:
+  group: wp-versions-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  integration:
+    name: WP ${{ matrix.wp }} (${{ matrix.ai_client }} AI Client)
+    runs-on: ubuntu-latest
+    continue-on-error: ${{ matrix.experimental }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # WordPress 6.x: the plugin bundles the standalone WP AI Client (with the dispatcher patch).
+          - wp: '6.8'
+            core: 'https://downloads.wordpress.org/release/wordpress-6.8.13.zip'
+            ai_client: standalone
+            experimental: false
+          - wp: '6.9'
+            core: 'https://downloads.wordpress.org/release/wordpress-6.9.12.zip'
+            ai_client: standalone
+            experimental: false
+          # WordPress 7.0+: the AI Client is in core; mirror the release zip (no vendor/wordpress).
+          - wp: '7.0'
+            core: 'https://downloads.wordpress.org/release/wordpress-7.0.9.zip'
+            ai_client: core
+            experimental: false
+          - wp: '7.1'
+            core: 'https://downloads.wordpress.org/release/wordpress-7.1.5.zip'
+            ai_client: core
+            experimental: false
+          - wp: '7.2'
+            core: 'https://downloads.wordpress.org/release/wordpress-7.2.zip'
+            ai_client: core
+            experimental: false
+          - wp: trunk
+            core: 'WordPress/WordPress#master'
+            ai_client: core
+            experimental: true
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+          coverage: none
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: '.nvmrc'
+          cache: npm
+
+      - name: Composer install
+        uses: ramsey/composer-install@v3
+
+      - name: Use the core AI Client (drop the bundled one, like the release zip)
+        if: matrix.ai_client == 'core'
+        run: |
+          composer remove --dev wordpress/wp-ai-client --no-interaction --no-progress
+          if [ -e vendor/wordpress ]; then
+            echo "::error::vendor/wordpress is still present; core's AI Client would be shadowed."
+            ls -la vendor/wordpress
+            exit 1
+          fi
+
+      - name: npm ci
+        run: npm ci
+
+      - name: Point wp-env at WordPress ${{ matrix.wp }}
+        run: |
+          jq -n --arg core '${{ matrix.core }}' '{core: $core, plugins: ["."]}' > .wp-env.override.json
+          cat .wp-env.override.json
+
+      - name: Start wp-env
+        run: npx wp-env start
+
+      - name: WordPress version under test
+        run: npx wp-env run tests-cli wp core version --extra
+
+      - name: PHPUnit (integration)
+        run: npx wp-env run tests-cli --env-cwd=wp-content/plugins/wp-ai-telemetry ./vendor/bin/phpunit -c phpunit-integration.xml.dist --verbose
+
+      - name: PHPUnit (unit)
+        run: npx wp-env run tests-cli --env-cwd=wp-content/plugins/wp-ai-telemetry ./vendor/bin/phpunit -c phpunit.xml.dist --testsuite=unit --verbose

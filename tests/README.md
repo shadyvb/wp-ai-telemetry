@@ -25,6 +25,23 @@ npx wp-env run tests-cli --env-cwd=wp-content/plugins/wp-ai-telemetry ./vendor/b
 npx wp-env run tests-cli --env-cwd=wp-content/plugins/wp-ai-telemetry ./vendor/bin/phpunit -c tests/phpunit/multisite.xml
 ```
 
+Integration suite (no API keys, no OTLP backend). It sends prompts through the WP AI Client of the running WordPress with a scripted model (`tests/Support/FakeTextModel.php`) and checks the spans in memory (`tests/Support/SpanCapture.php`):
+
+```bash
+npx wp-env run tests-cli --env-cwd=wp-content/plugins/wp-ai-telemetry ./vendor/bin/phpunit -c phpunit-integration.xml.dist
+```
+
+### Other WordPress versions
+
+CI runs the integration and unit suites on WordPress 6.8, 6.9, 7.0, 7.1, 7.2 and trunk (`.github/workflows/wp-versions.yml`). To do the same locally for one version:
+
+```bash
+tests/bin/test-wp-version.sh 7.2      # or 6.9.12, 7.0.9, trunk, ...
+rm .wp-env.override.json && npx wp-env start --update   # back to the default environment
+```
+
+On 6.x the bundled standalone WP AI Client is used (with `patches/wp-ai-client-prompt-builder-event-dispatcher.patch`). On 7.0+ the script removes it from `vendor/` so core's client is tested, as in the release zip; run `composer install` to restore it.
+
 Telemetry-disabled case (separate bootstrap):
 
 ```bash
