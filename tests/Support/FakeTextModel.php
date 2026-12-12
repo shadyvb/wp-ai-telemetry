@@ -96,18 +96,22 @@ final class FakeTextModel implements ModelInterface, TextGenerationModelInterfac
 			throw new \RuntimeException( 'FakeTextModel has no scripted turn left.' );
 		}
 
+		$candidates = [];
+		if ( ! empty( $turn['split_candidates'] ) ) {
+			// Some providers return one candidate per output item, e.g. an (empty) text item and a tool-call item.
+			$candidates[] = new Candidate( new ModelMessage( [ new MessagePart( (string) ( $turn['text'] ?? '' ) ) ] ), FinishReasonEnum::stop() );
+		}
 		if ( isset( $turn['tool_call'] ) ) {
-			$call   = $turn['tool_call'];
-			$part   = new MessagePart( new FunctionCall( $call['id'], $call['name'], $call['args'] ) );
-			$finish = FinishReasonEnum::toolCalls();
-		} else {
-			$part   = new MessagePart( (string) $turn['text'] );
-			$finish = FinishReasonEnum::stop();
+			$call         = $turn['tool_call'];
+			$part         = new MessagePart( new FunctionCall( $call['id'], $call['name'], $call['args'] ) );
+			$candidates[] = new Candidate( new ModelMessage( [ $part ] ), FinishReasonEnum::toolCalls() );
+		} elseif ( $candidates === [] ) {
+			$candidates[] = new Candidate( new ModelMessage( [ new MessagePart( (string) $turn['text'] ) ] ), FinishReasonEnum::stop() );
 		}
 
 		return new GenerativeAiResult(
 			'fake-result-' . count( $this->received ),
-			[ new Candidate( new ModelMessage( [ $part ] ), $finish ) ],
+			$candidates,
 			new TokenUsage( self::INPUT_TOKENS, self::OUTPUT_TOKENS, self::INPUT_TOKENS + self::OUTPUT_TOKENS ),
 			$this->providerMetadata(),
 			$this->metadata()

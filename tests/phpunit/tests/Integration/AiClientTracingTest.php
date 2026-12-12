@@ -154,6 +154,47 @@ class AiClientTracingTest extends WP_UnitTestCase {
 		}
 	}
 
+	public function test_finish_reasons_cover_every_candidate(): void {
+		// Some providers return one candidate per output item: an empty text item, then the tool call.
+		$model = new FakeTextModel(
+			[
+				[
+					'split_candidates' => true,
+					'tool_call'        => [
+						'id'   => 'call_1',
+						'name' => 'get_weather',
+						'args' => [ 'city' => 'Cairo' ],
+					],
+				],
+				[ 'text' => 'It is sunny in Cairo.' ],
+			]
+		);
+
+		$question = new UserMessage( [ new MessagePart( 'What is the weather in Cairo?' ) ] );
+		$first    = $this->generate( [ $question ], $model );
+		self::assertCount( 2, $first->getCandidates() );
+
+		$call = $first->getCandidates()[1]->getMessage()->getParts()[0]->getFunctionCall();
+		self::assertNotNull( $call );
+		$this->generate(
+			[
+				$question,
+				new ModelMessage( [ new MessagePart( $call ) ] ),
+				new UserMessage( [ new MessagePart( new FunctionResponse( 'call_1', 'get_weather', [ 'forecast' => 'sunny' ] ) ) ] ),
+			],
+			$model
+		);
+
+		$reasons = [];
+		$names   = [];
+		foreach ( SpanCapture::spans() as $span ) {
+			$names[]   = $span->getName();
+			$reasons[] = (string) $this->attr( $span, 'gen_ai.response.finish_reasons' );
+		}
+		self::assertContains( 'execute_tool get_weather', $names, 'The tool call in the second candidate should get a tool span.' );
+		self::assertContains( '["stop","tool_calls"]', $reasons, 'The tool-call turn should report the finish reason of both candidates.' );
+	}
+
 	/**
 	 * @param string|list<\WordPress\AiClient\Messages\DTO\Message> $prompt      Prompt text or message history.
 	 * @param FakeTextModel                                          $model       Scripted model to answer.
