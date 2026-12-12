@@ -60,7 +60,7 @@ class OtlpTraceFunctionalTest extends WP_UnitTestCase {
 			[ 'wp-ai-telemetry-tests/return-constant' ]
 		);
 		$this->assertGeneratesString( $result );
-		$obs = $this->waitForObservationsByMarker( $marker );
+		$obs = $this->waitForObservationsByMarker( $marker, 3 );
 		ObservationsFixtureNormalizer::assertFinalGenerationOutputExists( $obs );
 		$this->assertMatchesFixture( 's2-one-ability.json', $obs );
 	}
@@ -80,7 +80,7 @@ class OtlpTraceFunctionalTest extends WP_UnitTestCase {
 			]
 		);
 		$this->assertGeneratesString( $result );
-		$obs = $this->waitForObservationsByMarker( $marker );
+		$obs = $this->waitForObservationsByMarker( $marker, 3 );
 		ObservationsFixtureNormalizer::assertFinalGenerationOutputExists( $obs );
 		$this->assertMatchesFixture( 's3-two-abilities.json', $obs );
 	}
@@ -122,7 +122,8 @@ class OtlpTraceFunctionalTest extends WP_UnitTestCase {
 		);
 		$this->assertGeneratesString( $result );
 		Session::end();
-		$obs = $this->waitForObservationsByConversation( $session_id );
+		// Tool-call generation, tool execution, final generation.
+		$obs = $this->waitForObservationsByConversation( $session_id, 3 );
 		self::assertNotEmpty( $obs );
 		ObservationsFixtureNormalizer::assertFinalGenerationOutputExists( $obs );
 		$this->assertMatchesFixture( 's5-session-agentic.json', $obs );
@@ -136,6 +137,10 @@ class OtlpTraceFunctionalTest extends WP_UnitTestCase {
 		self::assertFileExists( $path, 'Missing fixture: ' . $fixture_file . ' — run composer record-functional-fixtures' );
 		$expected = rtrim( (string) file_get_contents( $path ), "\n" );
 		$actual   = ObservationsFixtureNormalizer::normalizeObservationsList( $observations );
+		if ( $expected !== $actual ) {
+			// Print the actual normalized output so a mismatch can be inspected (and re-recorded) from CI logs.
+			fwrite( STDERR, "\n[fixture-actual:{$fixture_file}]\n" . $actual . "\n[/fixture-actual]\n" ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fwrite
+		}
 		self::assertTrue(
 			$expected === $actual,
 			'Normalized observations mismatch for ' . $fixture_file
@@ -146,13 +151,13 @@ class OtlpTraceFunctionalTest extends WP_UnitTestCase {
 	/**
 	 * @return list<array<string, mixed>>
 	 */
-	private function waitForObservationsByMarker( string $marker ): array {
+	private function waitForObservationsByMarker( string $marker, int $min_count = 1 ): array {
 		$max = ObservationsRestClient::PUBLIC_API_POLL_MAX_ATTEMPTS;
 		for ( $i = 0; $i < $max; $i++ ) {
 			$trace_id = $this->observations_client->findTraceIdByMarker( $marker );
 			if ( $trace_id !== null ) {
 				$obs = $this->observations_client->fetchObservationsByTraceId( $trace_id );
-				if ( $obs !== [] ) {
+				if ( count( $obs ) >= $min_count ) {
 					return $obs;
 				}
 			}
