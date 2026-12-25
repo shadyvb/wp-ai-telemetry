@@ -24,7 +24,7 @@ After install, **`post-autoload-dump`** runs `composer install` inside `vendor/w
 
 **wp-env:** Strings like `WordPress/ai-provider-for-openai` in the `plugins` array are **GitHub** `owner/repo` clones (see [@wordpress/env](https://developer.wordpress.org/block-editor/reference-guides/packages/packages-env/)). Paths starting with `.` or `/` are local mounts.
 
-Standalone `.wp-env.json` pins **WordPress 6.9.1** so the OpenAI provider plugin meets its minimum. After changing `core` or `plugins` in `.wp-env.json`, run `printf 'y\\n' | npx wp-env destroy` then `npx wp-env start` so Docker volumes pick up the change.
+Standalone `.wp-env.json` pins **WordPress 7.2**: the plugin requires 7.0+, where WP AI Client ships in core. Composer's dev copy of `wordpress/wp-ai-client` shadows core's client; CI removes it (`composer remove --dev wordpress/wp-ai-client`) before starting wp-env. After changing `core` or `plugins` in `.wp-env.json`, run `printf 'y\\n' | npx wp-env destroy` then `npx wp-env start` so Docker volumes pick up the change.
 
 ## Upstream hook parity (Composer patch)
 

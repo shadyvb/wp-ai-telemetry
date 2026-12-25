@@ -115,5 +115,7 @@ jobs:
           files: wp-ai-telemetry.zip
           body_path: release-notes.md
           fail_on_unmatched_files: true
+          # 0.x and hyphenated tags (v1.0.0-beta.1) ship as pre-releases.
+          prerelease: ${{ startsWith(github.ref_name, 'v0.') || contains(github.ref_name, '-') }}
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

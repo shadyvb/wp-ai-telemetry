@@ -32,3 +32,6 @@ dist/
 # PHPUnit
 .phpunit.cache/
 .phpunit.result.cache
+
+# Local WordPress version override (tests/bin/test-wp-version.sh)
+.wp-env.override.json

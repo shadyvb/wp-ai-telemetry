@@ -27,7 +27,7 @@ if ( empty( $admins ) ) {
 wp_set_current_user( $admins[0]->ID );
 
 $client      = new \WP_AI_Telemetry\Tests\ObservationsRestClient();
-$fixture_dir = $plugin_root . '/tests/fixtures/observations';
+$fixture_dir = $plugin_root . '/tests/fixtures/observations/' . \WP_AI_Telemetry\Tests\TestEnv::fixtureSet();
 if ( ! is_dir( $fixture_dir ) && ! mkdir( $fixture_dir, 0755, true ) && ! is_dir( $fixture_dir ) ) {
 	fwrite( STDERR, "Cannot create {$fixture_dir}\n" );
 	exit( 1 );
@@ -37,7 +37,7 @@ $scenarios = [
 	's1-single-turn.json'       => static function () use ( $client ): array {
 		$marker = wp_generate_uuid4();
 		$prompt = \WP_AI_Telemetry\Tests\Support\AgenticPromptRunner::withTestMarker( 'Reply with exactly the word: pong', $marker );
-		$r      = \WP_AI_Telemetry\Tests\Support\AgenticPromptRunner::runSingleTurnText( $prompt, 'openai' );
+		$r      = \WP_AI_Telemetry\Tests\Support\AgenticPromptRunner::runSingleTurnText( $prompt );
 		if ( is_wp_error( $r ) ) {
 			throw new RuntimeException( $r->get_error_message() );
 		}
@@ -51,7 +51,7 @@ $scenarios = [
 		);
 		$r      = \WP_AI_Telemetry\Tests\Support\AgenticPromptRunner::runWithAbilities(
 			$prompt,
-			'openai',
+			null,
 			[ 'wp-ai-telemetry-tests/return-constant' ]
 		);
 		if ( is_wp_error( $r ) ) {
@@ -67,7 +67,7 @@ $scenarios = [
 		);
 		$r      = \WP_AI_Telemetry\Tests\Support\AgenticPromptRunner::runWithAbilities(
 			$prompt,
-			'openai',
+			null,
 			[
 				'wp-ai-telemetry-tests/return-constant',
 				'wp-ai-telemetry-tests/add-numbers',
@@ -84,14 +84,14 @@ $scenarios = [
 		$m2 = wp_generate_uuid4();
 		$r1 = \WP_AI_Telemetry\Tests\Support\AgenticPromptRunner::runSingleTurnText(
 			\WP_AI_Telemetry\Tests\Support\AgenticPromptRunner::withTestMarker( 'Reply with exactly: alpha', $m1 ),
-			'openai'
+			null
 		);
 		if ( is_wp_error( $r1 ) ) {
 			throw new RuntimeException( $r1->get_error_message() );
 		}
 		$r2 = \WP_AI_Telemetry\Tests\Support\AgenticPromptRunner::runSingleTurnText(
 			\WP_AI_Telemetry\Tests\Support\AgenticPromptRunner::withTestMarker( 'Reply with exactly: beta', $m2 ),
-			'openai'
+			null
 		);
 		if ( is_wp_error( $r2 ) ) {
 			throw new RuntimeException( $r2->get_error_message() );
@@ -111,7 +111,7 @@ $scenarios = [
 				'Call return_constant once, then answer with that constant only.',
 				$marker
 			),
-			'openai',
+			null,
 			[ 'wp-ai-telemetry-tests/return-constant' ]
 		);
 		if ( is_wp_error( $r ) ) {

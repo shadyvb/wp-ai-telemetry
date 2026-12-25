@@ -277,11 +277,11 @@ class Telemetry {
 			$span_builder->setAttribute( 'gen_ai.request.top_p', $config->getTopP() );
 		}
 
-		// Always record system instructions and input messages (per GenAI semconv).
-		// gen_ai.input.messages / gen_ai.output.messages are always set so OTLP backends
-		// can display input/output in trace UIs. Tool call arguments and results
-		// remain opt-in via the log_prompts setting (see flush_pending_tool_spans).
-		if ( $config->getSystemInstruction() !== null ) {
+		// Message content (system instructions, input/output messages, tool call
+		// arguments and results) is recorded only when the log_prompts setting is on,
+		// since it may contain personal data. See should_log_content().
+		$log_content = $this->should_log_content();
+		if ( $log_content && $config->getSystemInstruction() !== null ) {
 			$span_builder->setAttribute(
 				'gen_ai.system_instructions',
 				$this->truncate_utf8_to_max_bytes( (string) $config->getSystemInstruction(), $this->gen_ai_attribute_max_bytes() )
@@ -289,12 +289,14 @@ class Telemetry {
 		}
 
 		// Build gen_ai.input.messages as a JSON array per GenAI semconv.
-		$messages   = $event->getMessages();
+		$messages   = $log_content ? $event->getMessages() : [];
 		$input_msgs = [];
 		foreach ( $messages as $message ) {
 			$role = $message->getRole();
 			foreach ( $message->getParts() as $part ) {
-				$text = $part->getText();
+				// Skip reasoning ("thought" channel) parts: providers that return thinking blocks
+				// (e.g. Anthropic, Gemini) put them before the answer.
+				$text = $part->getChannel()->isContent() ? $part->getText() : null;
 				if ( $text !== null ) {
 					$input_msgs[] = [
 						'role'    => $role->value,
@@ -425,9 +427,8 @@ class Telemetry {
 			}
 		}
 
-		// gen_ai.response.finish_reasons is a string array per spec; encode as JSON.
-		$finish_reason = $this->get_finish_reason( $result );
-		$span->setAttribute( 'gen_ai.response.finish_reasons', wp_json_encode( [ $finish_reason ] ) );
+		// gen_ai.response.finish_reasons is a string array (one entry per candidate) per spec; encode as JSON.
+		$span->setAttribute( 'gen_ai.response.finish_reasons', wp_json_encode( $this->get_finish_reasons( $result ) ) );
 
 		if ( $duration > 0 ) {
 			$span->setAttribute( 'wp_ai.duration_ms', (int) round( $duration * 1000 ) );
@@ -441,6 +442,9 @@ class Telemetry {
 	 * @param \WordPress\AiClient\Results\DTO\GenerativeAiResult $result The AI result.
 	 */
 	private function set_output_messages( SpanInterface $span, \WordPress\AiClient\Results\DTO\GenerativeAiResult $result ): void {
+		if ( ! $this->should_log_content() ) {
+			return;
+		}
 		try {
 			$text = $result->toText();
 			if ( ! empty( $text ) ) {
@@ -545,7 +549,7 @@ class Telemetry {
 				}
 
 				// Attach result (opt-in — may contain PII).
-				if ( ! empty( $this->settings['log_prompts'] ) ) {
+				if ( $this->should_log_content() ) {
 					$response = $fr->getResponse();
 					$encoded  = wp_json_encode( $response, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE );
 					if ( $encoded !== false ) {
@@ -758,17 +762,21 @@ class Telemetry {
 	}
 
 	/**
-	 * Extracts finish reason from the result.
+	 * Extracts the finish reason of every candidate in the result.
+	 *
+	 * Providers differ in how they map a response to candidates: some return a single
+	 * candidate, others one per output item (e.g. a text item and a tool-call item), so
+	 * reading only the first candidate can misreport a tool-call turn as "stop".
 	 *
 	 * @param \WordPress\AiClient\Results\DTO\GenerativeAiResult $result The model response.
-	 * @return string Finish reason string from the first candidate.
+	 * @return list<string> One finish reason per candidate, or [ 'unknown' ] when there are none.
 	 */
-	private function get_finish_reason( \WordPress\AiClient\Results\DTO\GenerativeAiResult $result ): string {
-		$candidates = $result->getCandidates();
-		if ( empty( $candidates ) ) {
-			return 'unknown';
+	private function get_finish_reasons( \WordPress\AiClient\Results\DTO\GenerativeAiResult $result ): array {
+		$reasons = [];
+		foreach ( $result->getCandidates() as $candidate ) {
+			$reasons[] = $candidate->getFinishReason()->value;
 		}
-		return $candidates[0]->getFinishReason()->value;
+		return $reasons === [] ? [ 'unknown' ] : $reasons;
 	}
 
 	/**
@@ -885,7 +893,7 @@ class Telemetry {
 					}
 
 					// Log function arguments if enabled (opt-in per spec — may contain PII).
-					if ( ! empty( $this->settings['log_prompts'] ) ) {
+					if ( $this->should_log_content() ) {
 						$args = $function_call->getArgs();
 						if ( $args !== null ) {
 							if ( is_array( $args ) ) {
@@ -922,6 +930,9 @@ class Telemetry {
 	 * @param string        $content The assistant text or tool-call summary.
 	 */
 	private function set_assistant_output_on_span( SpanInterface $span, string $content ): void {
+		if ( ! $this->should_log_content() ) {
+			return;
+		}
 		$encoded = $this->encode_json_gen_ai_array(
 			[
 				[
@@ -933,6 +944,22 @@ class Telemetry {
 		if ( $encoded !== null ) {
 			$span->setAttribute( 'gen_ai.output.messages', $encoded );
 		}
+	}
+
+	/**
+	 * Whether message content may be recorded on spans.
+	 *
+	 * Covers gen_ai.system_instructions, gen_ai.input.messages,
+	 * gen_ai.output.messages, gen_ai.tool.call.arguments and
+	 * gen_ai.tool.call.result. Controlled by the log_prompts setting
+	 * (or the WP_AI_TELEMETRY_LOG_PROMPTS constant).
+	 *
+	 * @since 0.2.0
+	 *
+	 * @return bool True when content logging is enabled.
+	 */
+	private function should_log_content(): bool {
+		return ! empty( $this->settings['log_prompts'] );
 	}
 
 	/**

@@ -14,7 +14,6 @@
                 "gen_ai.provider.name": "openai",
                 "gen_ai.operation.name": "chat",
                 "gen_ai.request.model": "__MODEL__",
-                "gen_ai.request.temperature": "0.2",
                 "gen_ai.system_instructions": "You are a test harness assistant. Follow the user instructions exactly. Be brief.",
                 "gen_ai.conversation.id": "__CONVERSATION_ID__",
                 "gen_ai.response.model": "__MODEL__",
@@ -27,7 +26,7 @@
             },
             "scope": {
                 "name": "wp-ai-telemetry",
-                "version": "0.1.0",
+                "version": "__PLUGIN_VERSION__",
                 "attributes": []
             }
         }

@@ -1,5 +1,5 @@
 {
-    "name": "wordpress/wp-ai-telemetry",
+    "name": "shadyvb/wp-ai-telemetry",
     "description": "WordPress plugin that logs WP AI Client calls to OpenTelemetry-compatible backends via OTLP",
     "type": "wordpress-plugin",
     "license": "GPL-2.0-or-later",
@@ -22,7 +22,7 @@
     },
     "require": {
         "php": ">=8.1",
-        "guzzlehttp/guzzle": "^7.10",
+        "guzzlehttp/guzzle": "^7.19.1",
         "open-telemetry/exporter-otlp": "^1.0",
         "open-telemetry/sdk": "^1.0",
         "open-telemetry/sem-conv": "^1.0"
