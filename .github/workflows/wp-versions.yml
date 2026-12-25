@@ -38,16 +38,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # WordPress 6.x: the plugin bundles the standalone WP AI Client (with the dispatcher patch).
-          - wp: '6.8'
-            core: 'https://downloads.wordpress.org/release/wordpress-6.8.13.zip'
-            ai_client: standalone
-            experimental: false
-          - wp: '6.9'
-            core: 'https://downloads.wordpress.org/release/wordpress-6.9.12.zip'
-            ai_client: standalone
-            experimental: false
-          # WordPress 7.0+: the AI Client is in core; mirror the release zip (no vendor/wordpress).
+          # The plugin requires WordPress 7.0+ (AI Client in core); mirror the release zip (no vendor/wordpress).
           - wp: '7.0'
             core: 'https://downloads.wordpress.org/release/wordpress-7.0.9.zip'
             ai_client: core

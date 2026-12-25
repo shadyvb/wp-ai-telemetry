@@ -203,6 +203,10 @@ final class ObservationsFixtureNormalizer {
 					$sc['attributes'] = [];
 				}
 			}
+			// The plugin version changes every release; keep fixtures version-free.
+			if ( ( $sc['name'] ?? null ) === 'wp-ai-telemetry' && array_key_exists( 'version', $sc ) ) {
+				$sc['version'] = '__PLUGIN_VERSION__';
+			}
 			$out['scope'] = $sc;
 		}
 		return $out;

@@ -26,7 +26,7 @@
             },
             "scope": {
                 "name": "wp-ai-telemetry",
-                "version": "0.1.0",
+                "version": "__PLUGIN_VERSION__",
                 "attributes": []
             }
         }
