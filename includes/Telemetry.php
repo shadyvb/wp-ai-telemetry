@@ -277,11 +277,11 @@ class Telemetry {
 			$span_builder->setAttribute( 'gen_ai.request.top_p', $config->getTopP() );
 		}
 
-		// Always record system instructions and input messages (per GenAI semconv).
-		// gen_ai.input.messages / gen_ai.output.messages are always set so OTLP backends
-		// can display input/output in trace UIs. Tool call arguments and results
-		// remain opt-in via the log_prompts setting (see flush_pending_tool_spans).
-		if ( $config->getSystemInstruction() !== null ) {
+		// Message content (system instructions, input/output messages, tool call
+		// arguments and results) is recorded only when the log_prompts setting is on,
+		// since it may contain personal data. See should_log_content().
+		$log_content = $this->should_log_content();
+		if ( $log_content && $config->getSystemInstruction() !== null ) {
 			$span_builder->setAttribute(
 				'gen_ai.system_instructions',
 				$this->truncate_utf8_to_max_bytes( (string) $config->getSystemInstruction(), $this->gen_ai_attribute_max_bytes() )
@@ -289,7 +289,7 @@ class Telemetry {
 		}
 
 		// Build gen_ai.input.messages as a JSON array per GenAI semconv.
-		$messages   = $event->getMessages();
+		$messages   = $log_content ? $event->getMessages() : [];
 		$input_msgs = [];
 		foreach ( $messages as $message ) {
 			$role = $message->getRole();
@@ -442,6 +442,9 @@ class Telemetry {
 	 * @param \WordPress\AiClient\Results\DTO\GenerativeAiResult $result The AI result.
 	 */
 	private function set_output_messages( SpanInterface $span, \WordPress\AiClient\Results\DTO\GenerativeAiResult $result ): void {
+		if ( ! $this->should_log_content() ) {
+			return;
+		}
 		try {
 			$text = $result->toText();
 			if ( ! empty( $text ) ) {
@@ -546,7 +549,7 @@ class Telemetry {
 				}
 
 				// Attach result (opt-in — may contain PII).
-				if ( ! empty( $this->settings['log_prompts'] ) ) {
+				if ( $this->should_log_content() ) {
 					$response = $fr->getResponse();
 					$encoded  = wp_json_encode( $response, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE );
 					if ( $encoded !== false ) {
@@ -890,7 +893,7 @@ class Telemetry {
 					}
 
 					// Log function arguments if enabled (opt-in per spec — may contain PII).
-					if ( ! empty( $this->settings['log_prompts'] ) ) {
+					if ( $this->should_log_content() ) {
 						$args = $function_call->getArgs();
 						if ( $args !== null ) {
 							if ( is_array( $args ) ) {
@@ -927,6 +930,9 @@ class Telemetry {
 	 * @param string        $content The assistant text or tool-call summary.
 	 */
 	private function set_assistant_output_on_span( SpanInterface $span, string $content ): void {
+		if ( ! $this->should_log_content() ) {
+			return;
+		}
 		$encoded = $this->encode_json_gen_ai_array(
 			[
 				[
@@ -938,6 +944,22 @@ class Telemetry {
 		if ( $encoded !== null ) {
 			$span->setAttribute( 'gen_ai.output.messages', $encoded );
 		}
+	}
+
+	/**
+	 * Whether message content may be recorded on spans.
+	 *
+	 * Covers gen_ai.system_instructions, gen_ai.input.messages,
+	 * gen_ai.output.messages, gen_ai.tool.call.arguments and
+	 * gen_ai.tool.call.result. Controlled by the log_prompts setting
+	 * (or the WP_AI_TELEMETRY_LOG_PROMPTS constant).
+	 *
+	 * @since 0.2.0
+	 *
+	 * @return bool True when content logging is enabled.
+	 */
+	private function should_log_content(): bool {
+		return ! empty( $this->settings['log_prompts'] );
 	}
 
 	/**

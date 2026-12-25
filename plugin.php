@@ -2,10 +2,10 @@
 /**
  * Plugin Name: WP AI Telemetry
  * Plugin URI:  https://github.com/shadyvb/wp-ai-telemetry
- * Description: Logs WP AI Client calls (requests, responses, tokens, cost, timing) to OpenTelemetry-compatible backends via OTLP.
- * Version:     0.1.0
+ * Description: Logs WP AI Client calls (requests, responses, tokens, timing) to OpenTelemetry-compatible backends via OTLP.
+ * Version:     0.2.0
  * Author:      Shady Sharaf
- * Requires at least: 6.0
+ * Requires at least: 7.0
  * Requires PHP: 8.1
  * License:     GPL-2.0+
  * License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -23,7 +23,7 @@ use OpenTelemetry\SDK\Trace\TracerProvider as OtelTracerProvider;
 
 defined( 'ABSPATH' ) || exit;
 
-defined( 'WP_AI_TELEMETRY_VERSION' ) || define( 'WP_AI_TELEMETRY_VERSION', '0.1.0' );
+defined( 'WP_AI_TELEMETRY_VERSION' ) || define( 'WP_AI_TELEMETRY_VERSION', '0.2.0' );
 defined( 'WP_AI_TELEMETRY_DIR' ) || define( 'WP_AI_TELEMETRY_DIR', plugin_dir_path( __FILE__ ) );
 defined( 'WP_AI_TELEMETRY_FILE' ) || define( 'WP_AI_TELEMETRY_FILE', __FILE__ );
 

@@ -3,6 +3,8 @@
 [License: GPL v2+](https://www.gnu.org/licenses/gpl-2.0.html)
 [PHP 8.1+](https://www.php.net/)
 
+> **Experimental.** This plugin is an early release (0.x). Attribute names, settings and behaviour may change between versions. Try it on staging first and pin the version you deploy.
+
 WordPress plugin that instruments **[WP AI Client](https://github.com/WordPress/wp-ai-client)** calls with **OpenTelemetry**, following the [GenAI semantic conventions](https://opentelemetry.io/docs/specs/semconv/gen-ai/). Spans are exported to any OTLP HTTP–compatible backend, such as collectors, SaaS observability stacks, or Langfuse-style hosts. **WP AI Client** ships with **WordPress 7.0+**; on older releases, run the standalone plugin (see [Requirements](#requirements)).
 
 ![WP AI Telemetry: session and tool-call spans in an OTLP-compatible UI](docs/images/readme-session-trace.png)
@@ -29,33 +31,39 @@ WordPress is becoming an AI surface: assistants in the editor, automated content
 
 ## Requirements
 
-- WordPress **6.8+** (this plugin’s minimum; you still need WP AI Client available—see below)
+- WordPress **7.0+** (WP AI Client ships in core). Traces need **7.0.9 or later**: earlier 7.0.x builds do not pass the event dispatcher to the prompt builder, so the hooks this plugin listens to never fire.
 - PHP **8.1+**
-- **WP AI Client** plus an AI **provider** plugin (e.g. OpenAI) so calls can run:
-  - **WordPress 7.0+** — WP AI Client is **bundled in core**; enable it per core docs and add a provider.
-  - **WordPress 6.x** — Install and activate the **[standalone WP AI Client](https://github.com/WordPress/wp-ai-client)** plugin (and a provider).
-- **Event hooks** — This plugin listens to `wp_ai_client_before_generate_result` and `wp_ai_client_after_generate_result`. Those only fire if the client wires the SDK `PromptBuilder` to WordPress’s `EventDispatcher`. Follow **[WordPress/wp-ai-client#67](https://github.com/WordPress/wp-ai-client/pull/67)** (see also [issue #66](https://github.com/WordPress/wp-ai-client/issues/66)): use a **WP AI Client build that includes that fix** (core release or standalone plugin version), or apply an equivalent patch until it ships. Without it, telemetry will not record inference.
-- An **OTLP HTTP** endpoint (and **Basic Auth** credentials) from your observability stack, ready to accept traces.
+- An AI **provider** plugin (e.g. OpenAI, Anthropic) so WP AI Client calls can run.
+- An **OTLP HTTP** endpoint (and **Basic Auth** credentials, if your backend needs them) ready to accept traces.
 
-**Release packages** ship OpenTelemetry PHP dependencies only (`vendor/`). **WP AI Client is not bundled**, so it cannot clash with core’s client on WordPress 7.0+ or with a separately installed standalone plugin.
+**Release packages** ship OpenTelemetry PHP dependencies only (`vendor/`). **WP AI Client is not bundled**; the plugin uses the client in WordPress core.
 
 ## Quick installation
 
-You already have an OTLP-compatible backend (endpoint URL and, if required, username and password). Then:
-
 1. **Download** the latest release zip from [GitHub Releases](https://github.com/shadyvb/wp-ai-telemetry/releases) (asset `wp-ai-telemetry.zip`).
+2. **Upload, install, and activate** **WP AI Telemetry** under **Plugins → Add New → Upload Plugin**.
+3. **Configure export**, either:
+   - **Settings → AI Telemetry**: enable telemetry, paste the OTLP HTTP **base URL** (the plugin appends `/v1/traces`), and add Basic Auth if your collector needs it; or
+   - **`wp-config.php`**: define `WP_AI_TELEMETRY_ENABLED`, `WP_AI_TELEMETRY_OTLP_ENDPOINT`, and `WP_AI_TELEMETRY_OTLP_AUTH_USER` / `WP_AI_TELEMETRY_OTLP_AUTH_SECRET` (see [Configuration](#configuration)).
 
-2. **Upload, install, and activate** **WP AI Telemetry** under `wp-content/plugins/`.
+Trigger AI calls through WP AI Client; traces should appear in your backend.
 
-3. **Provide WP AI Client** (not included in the zip):
-   - **WordPress 7.0+** — Use the client bundled with core; ensure your WordPress version includes the EventDispatcher wiring from [PR #67](https://github.com/WordPress/wp-ai-client/pull/67) (or equivalent) so hooks fire.
-   - **WordPress 6.x** — Install and activate the **[standalone WP AI Client](https://github.com/WordPress/wp-ai-client)** plugin and a provider. Use a release **with the same fix** as [PR #67](https://github.com/WordPress/wp-ai-client/pull/67), or patch your install. For the Composer patch this repo uses in development, see **[CONTRIBUTING.md](CONTRIBUTING.md)**.
+## Langfuse setup
 
-4. **Configure export** — either:
-   - **Settings → AI Telemetry** — enable telemetry, paste the OTLP HTTP **base URL** (the plugin appends `/v1/traces`), and add Basic Auth if your collector needs it; or
-   - **`wp-config.php`** — define `WP_AI_TELEMETRY_ENABLED`, `WP_AI_TELEMETRY_OTLP_ENDPOINT`, and `WP_AI_TELEMETRY_OTLP_AUTH_USER` / `WP_AI_TELEMETRY_OTLP_AUTH_SECRET` (see [Configuration](#configuration)).
+[Langfuse](https://langfuse.com) accepts OTLP traces directly, so no collector is needed.
 
-Trigger AI calls through WP AI Client; with hooks working and OTLP configured, traces should appear in your backend.
+1. In Langfuse, open your project's **Settings → API Keys** and create a key pair.
+2. Set the endpoint to your Langfuse host plus `/api/public/otel`, for example `https://cloud.langfuse.com/api/public/otel` (EU) or `https://us.cloud.langfuse.com/api/public/otel` (US). For a self-hosted instance use `https://<your-host>/api/public/otel`. The plugin appends `/v1/traces`.
+3. Use the **public key** as the Basic Auth username and the **secret key** as the password.
+
+```php
+define( 'WP_AI_TELEMETRY_ENABLED', true );
+define( 'WP_AI_TELEMETRY_OTLP_ENDPOINT', 'https://cloud.langfuse.com/api/public/otel' );
+define( 'WP_AI_TELEMETRY_OTLP_AUTH_USER', 'pk-lf-...' );
+define( 'WP_AI_TELEMETRY_OTLP_AUTH_SECRET', 'sk-lf-...' );
+```
+
+Turn on **Log prompts & responses** if you want message content in Langfuse's input/output views; otherwise traces carry only models, tokens, timing and tool names.
 
 ## Configuration
 
@@ -70,7 +78,7 @@ Go to **Settings → AI Telemetry**:
 | **OTLP HTTP endpoint**                  | Base URL only; the plugin appends `/v1/traces`. Must be `http` or `https`.                                                                                                                                                                                            |
 | **OTLP Basic Auth username / password** | Sent as `Authorization: Basic …` on export requests.                                                                                                                                                                                                        |
 | **Sampling rate**                       | `0.0`–`1.0` fraction of traces (parent-based sampler).                                                                                                                                                                                                                |
-| **Log prompts & responses**             | Controls `gen_ai.tool.call.arguments` and `gen_ai.tool.call.result` on tool spans. Inference spans still record `gen_ai.input.messages` and `gen_ai.output.messages` for trace UIs; disable this checkbox if tool payloads must not leave the server. |
+| **Log prompts & responses**             | Controls all message content: `gen_ai.system_instructions`, `gen_ai.input.messages`, `gen_ai.output.messages`, `gen_ai.tool.call.arguments` and `gen_ai.tool.call.result`. When off, spans keep models, tokens, timing and tool names only. Disable it if prompts or responses may contain personal data. |
 
 ### wp-config.php (optional)
 
@@ -83,7 +91,7 @@ These **global constants** override stored options when defined (useful for secr
 | `WP_AI_TELEMETRY_OTLP_AUTH_USER` | Basic Auth username. |
 | `WP_AI_TELEMETRY_OTLP_AUTH_SECRET` | Basic Auth password (recommended so the password is not only in the database). |
 | `WP_AI_TELEMETRY_SAMPLING_RATE` | Float `0.0`–`1.0`. |
-| `WP_AI_TELEMETRY_LOG_PROMPTS` | Tool args/results logging (`true` / `false`). |
+| `WP_AI_TELEMETRY_LOG_PROMPTS` | Message content logging: system instructions, input/output messages, tool args/results (`true` / `false`). |
 | `WP_AI_TELEMETRY_OTLP_HTTP_TIMEOUT` | OTLP HTTP client timeout in seconds (default `10`, clamped between `0.5` and `120`). |
 | `WP_AI_TELEMETRY_GEN_AI_ATTR_MAX_BYTES` | Max byte length for large GenAI attributes such as message JSON (default `65536`, minimum `1024`). |
 | `WP_AI_TELEMETRY_RESOURCE_INCLUDE_SITE_URL` | Set to `false` to omit `wp.site_url` from the OTel resource. |
@@ -150,6 +158,6 @@ GPL-2.0-or-later. See [composer.json](composer.json) and plugin headers in [plug
 
 ## Links
 
-- Composer package name: `wordpress/wp-ai-telemetry` (see [composer.json](composer.json))
+- Composer package name: `shadyvb/wp-ai-telemetry` (see [composer.json](composer.json))
 - [OpenTelemetry GenAI semantic conventions](https://opentelemetry.io/docs/specs/semconv/gen-ai/)
 - [OTLP HTTP](https://opentelemetry.io/docs/specs/otlp/#otlphttp-request)

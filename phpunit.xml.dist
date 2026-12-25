@@ -15,6 +15,7 @@
 			<file>tests/phpunit/tests/Unit/SessionMetadataTest.php</file>
 			<file>tests/phpunit/tests/Unit/SessionSanitizeTest.php</file>
 			<file>tests/phpunit/tests/Unit/TelemetryAutoConversationSessionTest.php</file>
+			<file>tests/phpunit/tests/Unit/TelemetryContentLoggingTest.php</file>
 			<file>tests/phpunit/tests/Unit/TelemetryRootSpanAttributesTest.php</file>
 		</testsuite>
 		<testsuite name="functional">
