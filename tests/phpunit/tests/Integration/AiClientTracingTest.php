@@ -12,6 +12,8 @@ use WordPress\AiClient\Messages\DTO\UserMessage;
 use WordPress\AiClient\Results\DTO\GenerativeAiResult;
 use WordPress\AiClient\Tools\DTO\FunctionResponse;
 use WP_AI_Telemetry\Session;
+use WP_AI_Telemetry\Settings;
+use WP_AI_Telemetry\Telemetry;
 use WP_AI_Telemetry\Tests\Support\FakeProvider;
 use WP_AI_Telemetry\Tests\Support\FakeTextModel;
 use WP_AI_Telemetry\Tests\Support\SpanCapture;
@@ -214,6 +216,78 @@ class AiClientTracingTest extends WP_UnitTestCase {
 		}
 		self::assertContains( 'execute_tool get_weather', $names, 'The tool call in the second candidate should get a tool span.' );
 		self::assertContains( '["stop","tool_calls"]', $reasons, 'The tool-call turn should report the finish reason of both candidates.' );
+	}
+
+	public function test_log_prompts_off_drops_all_message_content(): void {
+		// Swap the plugin's hooks for an instance with content logging off.
+		// WP_UnitTestCase restores the original hooks after the test.
+		remove_all_actions( 'wp_ai_client_before_generate_result' );
+		remove_all_actions( 'wp_ai_client_after_generate_result' );
+		( new Telemetry( array_merge( Settings::get_merged(), [ 'log_prompts' => false ] ) ) )->register_hooks();
+
+		$model = new FakeTextModel(
+			[
+				[
+					'tool_call' => [
+						'id'   => 'call_1',
+						'name' => 'get_weather',
+						'args' => [ 'city' => 'Cairo' ],
+					],
+				],
+				[ 'text' => 'It is sunny in Cairo.' ],
+			]
+		);
+
+		$question = new UserMessage( [ new MessagePart( 'What is the weather in Cairo?' ) ] );
+		$first    = wp_ai_client_prompt( [ $question ] )
+			->using_model( $model )
+			->using_system_instruction( 'Secret system rule.' )
+			->generate_text_result();
+		self::assertInstanceOf( GenerativeAiResult::class, $first );
+		$call = $first->getCandidates()[0]->getMessage()->getParts()[0]->getFunctionCall();
+		self::assertNotNull( $call );
+
+		$this->generate(
+			[
+				$question,
+				new ModelMessage( [ new MessagePart( $call ) ] ),
+				new UserMessage( [ new MessagePart( new FunctionResponse( 'call_1', 'get_weather', [ 'forecast' => 'sunny' ] ) ) ] ),
+			],
+			$model
+		);
+
+		$spans = SpanCapture::spans();
+		self::assertCount( 3, $spans, 'Expected the root chat span, the tool span and the second chat span.' );
+
+		$content_keys = [
+			'gen_ai.system_instructions',
+			'gen_ai.input.messages',
+			'gen_ai.output.messages',
+			'gen_ai.tool.call.arguments',
+			'gen_ai.tool.call.result',
+		];
+		$tool_names   = [];
+		foreach ( $spans as $span ) {
+			foreach ( $content_keys as $key ) {
+				self::assertNull( $this->attr( $span, $key ), $key . ' must not be recorded on ' . $span->getName() . ' when log_prompts is off.' );
+			}
+			$tool_names[] = $this->attr( $span, 'gen_ai.tool.name' );
+		}
+		// Metadata still flows.
+		self::assertContains( 'get_weather', $tool_names );
+		self::assertSame( FakeTextModel::INPUT_TOKENS, $this->attr( $spans[0], 'gen_ai.usage.input_tokens' ) );
+	}
+
+	public function test_log_prompts_on_records_system_instructions(): void {
+		$result = wp_ai_client_prompt( 'Say hello.' )
+			->using_model( FakeTextModel::text( 'Hello.' ) )
+			->using_system_instruction( 'Secret system rule.' )
+			->generate_text_result();
+		self::assertInstanceOf( GenerativeAiResult::class, $result );
+
+		$spans = SpanCapture::spans();
+		self::assertCount( 1, $spans );
+		self::assertSame( 'Secret system rule.', $this->attr( $spans[0], 'gen_ai.system_instructions' ) );
 	}
 
 	/**

@@ -111,8 +111,13 @@ jobs:
   functional:
     # The same functional suite against each provider plugin, exporting real traces over OTLP.
     # A provider is skipped when its key secret is not set.
+    # Runs on pull requests and on pushes to main only: a push to a PR branch also opens a
+    # pull_request run, and running both would double the paid model calls and Langfuse load.
+    if: github.event_name != 'push' || github.ref == 'refs/heads/main'
     name: Functional (${{ matrix.name }})
     runs-on: ubuntu-latest
+    # A normal run takes about 5 minutes; stop a hung Langfuse poll from burning the runner.
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       # The jobs share one Langfuse project, whose public API times out (HTTP 524) under parallel load.
