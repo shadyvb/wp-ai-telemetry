@@ -275,7 +275,8 @@ class AiClientTracingTest extends WP_UnitTestCase {
 		}
 		// Metadata still flows.
 		self::assertContains( 'get_weather', $tool_names );
-		self::assertSame( FakeTextModel::INPUT_TOKENS, $this->attr( $spans[0], 'gen_ai.usage.input_tokens' ) );
+		// The root chat span ends last.
+		self::assertSame( FakeTextModel::INPUT_TOKENS, $this->attr( end( $spans ), 'gen_ai.usage.input_tokens' ) );
 	}
 
 	public function test_log_prompts_on_records_system_instructions(): void {
