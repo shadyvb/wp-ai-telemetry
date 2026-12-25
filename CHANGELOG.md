@@ -20,6 +20,10 @@ Experimental release.
 - Composer package renamed from `wordpress/wp-ai-telemetry` to `shadyvb/wp-ai-telemetry`.
 - Plugin description no longer claims cost tracking.
 
+### Security
+
+- Update the bundled `guzzlehttp/guzzle` to 7.19.1 and `guzzlehttp/psr7` to 2.13.8. The versions in 0.1.0 (7.10.0 and 2.9.0) had 20 known advisories, some rated high; upgrade from 0.1.0.
+
 ## [0.1.0] - 2026-03-23
 
 - Initial release.

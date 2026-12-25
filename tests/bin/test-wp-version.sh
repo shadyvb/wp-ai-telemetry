@@ -2,11 +2,11 @@
 # Runs the integration and unit suites against one WordPress version, the way CI does.
 #
 #   tests/bin/test-wp-version.sh 7.2
-#   tests/bin/test-wp-version.sh 6.9.12
+#   tests/bin/test-wp-version.sh 7.0.9
 #   tests/bin/test-wp-version.sh trunk
 #
 # Writes .wp-env.override.json (git-ignored) and restarts wp-env. Delete that file to go back
-# to the default environment. On WordPress 7.0+ the bundled standalone AI Client is
+# to the default environment. The dev copy of WP AI Client is
 # removed from vendor/ (as in the release zip); run `composer install` to restore it.
 set -euo pipefail
 

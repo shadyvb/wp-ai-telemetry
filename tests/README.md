@@ -34,14 +34,14 @@ npx wp-env run tests-cli --env-cwd=wp-content/plugins/wp-ai-telemetry ./vendor/b
 
 ### Other WordPress versions
 
-CI runs the integration and unit suites on WordPress 6.8, 6.9, 7.0, 7.1, 7.2 and trunk (`.github/workflows/wp-versions.yml`). To do the same locally for one version:
+CI runs the integration and unit suites on WordPress 7.0, 7.1, 7.2 and trunk (`.github/workflows/wp-versions.yml`). To do the same locally for one version:
 
 ```bash
-tests/bin/test-wp-version.sh 7.2      # or 6.9.12, 7.0.9, trunk, ...
+tests/bin/test-wp-version.sh 7.2      # or 7.0.9, 7.1.5, trunk, ...
 rm .wp-env.override.json && npx wp-env start --update   # back to the default environment
 ```
 
-On 6.x the bundled standalone WP AI Client is used (with `patches/wp-ai-client-prompt-builder-event-dispatcher.patch`). On 7.0+ the script removes it from `vendor/` so core's client is tested, as in the release zip; run `composer install` to restore it.
+The plugin requires WordPress 7.0+. The script removes the dev copy of WP AI Client from `vendor/` so core's client is tested, as in the release zip; run `composer install` to restore it.
 
 Telemetry-disabled case (separate bootstrap):
 

@@ -5,7 +5,7 @@
 
 > **Experimental.** This plugin is an early release (0.x). Attribute names, settings and behaviour may change between versions. Try it on staging first and pin the version you deploy.
 
-WordPress plugin that instruments **[WP AI Client](https://github.com/WordPress/wp-ai-client)** calls with **OpenTelemetry**, following the [GenAI semantic conventions](https://opentelemetry.io/docs/specs/semconv/gen-ai/). Spans are exported to any OTLP HTTP–compatible backend, such as collectors, SaaS observability stacks, or Langfuse-style hosts. **WP AI Client** ships with **WordPress 7.0+**; on older releases, run the standalone plugin (see [Requirements](#requirements)).
+WordPress plugin that instruments **[WP AI Client](https://github.com/WordPress/wp-ai-client)** calls with **OpenTelemetry**, following the [GenAI semantic conventions](https://opentelemetry.io/docs/specs/semconv/gen-ai/). Spans are exported to any OTLP HTTP–compatible backend, such as collectors, SaaS observability stacks, or Langfuse-style hosts. It requires **WordPress 7.0+**, where WP AI Client ships in core (traces need 7.0.9 or later; see [Requirements](#requirements)).
 
 ![WP AI Telemetry: session and tool-call spans in an OTLP-compatible UI](docs/images/readme-session-trace.png)
 
@@ -63,7 +63,7 @@ define( 'WP_AI_TELEMETRY_OTLP_AUTH_USER', 'pk-lf-...' );
 define( 'WP_AI_TELEMETRY_OTLP_AUTH_SECRET', 'sk-lf-...' );
 ```
 
-Turn on **Log prompts & responses** if you want message content in Langfuse's input/output views; otherwise traces carry only models, tokens, timing and tool names.
+**Log prompts & responses** is on by default, so Langfuse's input/output views show message content. Turn it off if prompts or responses may contain personal data; traces then carry only models, tokens, timing and tool names.
 
 ## Configuration
 
@@ -146,7 +146,7 @@ Constants: `\WP_AI_Telemetry\Telemetry::FILTER_AUTO_CONVERSATION_SESSION`, `FILT
 2. The client dispatches **before** / **after** generate events → WordPress actions `wp_ai_client_before_generate_result` and `wp_ai_client_after_generate_result`.
 3. **Telemetry** opens and closes OTel spans, sets GenAI attributes, correlates before/after with `spl_object_id( $model )`, and keeps agentic turns in one trace via a carried span scope (shared UTF-8 / control-character helpers live in `includes/StringUtils.php`).
 4. **OtlpTracerProvider** registers a global `TracerProvider` that exports completed spans over OTLP HTTP (protobuf); sampling uses OpenTelemetry’s `ParentBased` sampler wrapping a **trace-ID ratio** sampler at your configured rate (including `1.0` for “sample all roots” in normal use).
-5. `plugin.php` loads the bundled WP AI Client when core does not already provide it (`maybe_load_standalone_ai_client()`), registers admin from `init_admin()`, and flushes exports on shutdown via `safe_flush()` so export failures never take down the request.
+5. `plugin.php` loads a Composer-installed WP AI Client only when core does not already provide it (`maybe_load_standalone_ai_client()`; development and tests only, the release zip does not ship one), registers admin from `init_admin()`, and flushes exports on shutdown via `safe_flush()` so export failures never take down the request.
 
 ## Contributing
 
